@@ -1,0 +1,10 @@
+/src
+├── config/ # Configuration files (Environment variables, Database connection, Passport)
+├── controllers/ # Request handlers (Bridges between the HTTP layer and Business Logic)
+├── middlewares/ # Custom functions (Authentication, Validation, Error Handling)
+├── models/ # Database schemas/entities (Prisma, Mongoose, Sequelize)
+├── routes/ # Route definitions (Grouped by resource, e.g., userRoutes.js)
+├── services/ # Pure Business Logic (Where the core calculations and rules live)
+├── utils/ # Helper functions (Formatters, Token generators, Constants)
+├── app.js # Express application setup (Middlewares and Routes integration)
+└── server.js # Entry point (Server listener and environment initialization)

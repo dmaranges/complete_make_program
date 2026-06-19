@@ -1,0 +1,38 @@
+###GET method
+GET http://localhost:3000/api/books
+
+###POST new book
+POST http://localhost:3000/api/books
+Content-Type: application/json
+
+{
+    "title": "alguien",
+    "author": "tu tio"
+}
+
+###GET cycles
+GET http://localhost:3000/cycles
+Content-Type: application/json
+
+{
+    "group_id": 1,
+    "tree": "manada"
+}
+
+###GET cycle
+GET http://localhost:3000/cycles/2
+Content-Type: application/json
+
+{
+    "id": 1
+}
+
+###POST new cycle
+POST http://localhost:3000/cycles
+Content-Type: application/json
+
+{
+    "group_id": 1,
+    "tree": "manada",
+    "datos": "algo"
+}
