@@ -288,3 +288,14 @@ The application implements a Hybrid Polyglot Persistence architecture, splitting
 
 - **Rule A (Foreign Keys Over Engines):** MongoDB collections must never attempt to store deep relational user information. They must store strictly the scoutGroupNumber (integer) or cycleId (ObjectId) as reference pointers.
 - **Rule B (Query Joining Restraint):** When fetching a schedule, the backend must use the req.user.scoutGroupNumber extracted from the SQL token session to match the MongoDB scoutGroupNumber attribute directly. Joint queries between SQL and NoSQL engines during runtime execution are strictly prohibited.
+
+## 5. Testing & Code Generation Policy (Credit Optimization)
+
+The application enforces a strict "Code + Test" generation rule. Copilot must follow these compressed architectural constraints to prevent bloated code and token waste:
+
+- **Rule A (Atomic Coupling):** For every new file created (e.g., `userController.js` or `useDebounce.js`), Copilot must immediately generate its companion test file (e.g., `userController.test.js` or `useDebounce.test.js`) in the same directory.
+- **Rule B (Stack Specifications):**
+  - **Backend:** Use **Jest** + **Supertest**. Focus strictly on testing HTTP Status Codes (200, 401, 403) and input validation boundaries.
+  - **Frontend:** Use **Vitest** + **React Testing Library**. Test only the core interactions (e.g., clicking a button fires the expected handler). Do NOT test standard CSS/Tailwind rendering.
+- **Rule C (No Mock Bloat):** Avoid generating massive mock datasets inside test files. Use minimal, inline stub objects.
+- **Rule D (Stop Condition):** If a test requires setting up complex end-to-end database connections, abort automatic test generation and write a single, basic smoke test instead.
