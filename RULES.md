@@ -131,6 +131,34 @@ The system recognizes three explicit roles mapped inside the user profile schema
     2. An internal `debounce` timer of 1000ms expires after the user stops typing.
   - **Rule D (Backend Saving Constraint):** To minimize server overhead, do NOT trigger HTTP requests during typing. Network persistence must be strictly deferred to the explicit click event of the "Save / Update" action bar button.
 
+## 1.3 Global Component Specification: Navbar (`src/components/Navbar.jsx`)
+
+The Navbar is a responsive global header wrapper present on all application screens. It adjusts its internal layout and actions dynamically based on the current state fetched from `AuthContext` (User Authentication, Approval Status, and Group Association).
+
+#### 1. Layout Structure
+
+- **Container Styling:** Fixed top-bar with a clean, row-based flex alignment (`flex justify-between items-center h-16 px-6 bg-white border-b`).
+- **Left-Zone (Branding & Root Navigation):**
+  - Contains the application branding logo and title text.
+  - Clicking this entire zone redirects the user to the landing Dashboard root route (`/`).
+- **Right-Zone (Contextual Navigation & User Status):**
+  - Aligns all items to the right using dynamic rendering conditions.
+
+#### 2. Conditional Rendering Rules Matrix (Right-Zone)
+
+The Right-Zone must adapt instantly to one of the following three mutually exclusive user scenarios:
+
+| Scenario                                | Condition in AuthContext                                                   | Visible Elements (Right-Zone)                                                         | Actions                                                                                                  |
+| :-------------------------------------- | :------------------------------------------------------------------------- | :------------------------------------------------------------------------------------ | :------------------------------------------------------------------------------------------------------- |
+| **A. Unauthenticated User**             | `!user`                                                                    | 1. "Create Program" Button<br>2. "Login" Button                                       | - Create: Navigates to `/schedule` (Sandbox)<br>- Login: Navigates to `/login`                           |
+| **B. Logged In / Onboarding / Pending** | `user && (!user.scoutGroupNumber \|\| user.status === 'PENDING_APPROVAL')` | 1. "Create Program" Button<br>2. User Profile Photo / Avatar                          | - Create: Navigates to `/schedule`<br>- Avatar: Displays user dropdown (Sign Out option)                 |
+| **C. Fully Approved / Associated**      | `user && user.scoutGroupNumber && user.status === 'APPROVED'`              | 1. "My Cycles" Button<br>2. "Create Program" Button<br>3. User Profile Photo / Avatar | - My Cycles: Navigates to `/cycles`<br>- Create: Navigates to `/schedule`<br>- Avatar: Displays dropdown |
+
+#### 3. Core Constraints for Copilot
+
+- **Data Source Isolation:** The Navbar must strictly consume the login token and user object from `AuthContext`, never directly from `localStorage` or asynchronous endpoint fetches during mount.
+- **Button Behavior:** The "Create Program" button must always direct to `/schedule` (the ephemeral frontend sandbox), ensuring no backend tracking cookies or dispatch actions are initialized by its routing trigger.
+
 ---
 
 ## 2. Backend Architecture (Express API & Security)

@@ -8,12 +8,16 @@ user-invocable: true
 
 ## 1. React and Redux Components Architecture
 
-- Always use functional components with arrow functions (`const MyComponent = () => {}`).
-- Prioritize Hooks (`useState`, `useEffect`, `useMemo`) for local state management.
-- Use strict TypeScript types or descriptive PropTypes for component inputs.
-- **Modern Syntax:** Always use `@reduxjs/toolkit` features like `createSlice` and `configureStore`. Never use legacy Redux boilerplate.
-- **Encapsulation:** Keep slices modular and organized by feature (e.g., `features/auth/authSlice.js`).
-- **Hooks:** Use `useDispatch` and `useSelector` hooks exclusively within functional components to interact with the store.
+- **Architecture Paradigm:** Functional components with arrow functions exclusively (`const Component = () => {}`).
+- **React 19 Concurrent & Form Management:**
+  - **Rule 1 (Actions over Interceptors):** Prioritize React 19 `useActionState` for handling local form submission workflows (e.g., login, onboarding, metadata edits). Do NOT use legacy `useState` triggers for pending status or validation errors.
+  - **Rule 2 (Contextual Form Elements):** Use `useFormStatus` inside atomic sub-components (such as submit buttons) to eliminate prop-drilling of loading states.
+  - **Rule 3 (The `use` API):** Use the new `use()` hook for consuming light React Contexts (e.g., theme, responsive layouts), keeping `useSelector` strictly for data fetching.
+- **Modern React-Redux (`@reduxjs/toolkit`):**
+  - **Syntax Standards:** Use `createSlice`, `createAsyncThunk`, and `configureStore` exclusively. Pure legacy boilerplate is strictly prohibited.
+  - **Encapsulation:** Maintain clean structural separation. Slice files must live inside their corresponding feature folder (e.g., `features/auth/authSlice.js`).
+  - **State Boundaries:** Redux must govern global synchronized data layers (e.g., cached arrays of active `cycles` or current `schedules`). Transient view states, form input captures, and mutation loaders must remain local to React 19 Actions.
+  - **Hooks Integration:** Interact with the store using `useDispatch` and `useSelector` custom hooks.
 
 ## 2. Tailwind CSS Styling Guidelines
 
