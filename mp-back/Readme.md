@@ -1,93 +1,37 @@
-# Backend Architecture
+# Make Program backend
 
-This backend follows the project rules for an Express API with clear separation between routes, controllers, services, middleware, and persistence layers. The API is organized around authenticated and scoped endpoints under /api/v1 and uses a layered security chain for protected resources.
+Express 5 API in JavaScript ESM. The [backend specification](RULES.md) defines the API, authorization and persistence for the project base.
 
-## 1. Project Structure
+## Run the current prototype
 
-src/
-├── app.js # Express bootstrap file that mounts middleware and route modules.
-├── server/
-│ ├── server.js # Application entry point; sets up CORS, JSON parsing, error handling, and DB startup.
-│ └── config/
-│ ├── sqlDb.js # SQL/relational connection initialization.
-│ └── mogoDb.js # MongoDB connection initialization.
-│
-├── middlewares/ # Request guards and authorization checks.
-│ ├── requireAuth.js # Validates JWT and injects req.user.
-│ ├── requireStatus.js # Blocks non-approved users from protected routes.
-│ ├── checkIsolation.js # Enforces scout-group access isolation.
-│ ├── generalValidation.js # Shared payload validation helpers.
-│ └── validateBook.js # Domain-specific validation for book-related routes.
-│
-├── models/ # Persistence schemas split by storage engine.
-│ ├── sql/
-│ │ ├── User.js # SQL identity and RBAC profile model.
-│ │ └── ScoutGroup.js # Official scout group registry model.
-│ └── nosql/
-│ ├── Cycle.js # MongoDB cycle document schema.
-│ └── Schedule.js # MongoDB schedule document schema with embedded activities.
-│
-├── controllers/ # HTTP handlers that coordinate requests and business logic.
-│ ├── users.controller.js # User onboarding, status updates, approvals, and profile handling.
-│ ├── cycles.controller.js # Cycle CRUD and access-scoped operations.
-│ ├── schedules.controller.js # Schedule reads, updates, and nested activity mutations.
-│ └── bookController.js # Legacy/adjacent book domain handler.
-│
-├── services/ # Business logic layer for reusable domain operations.
-│ ├── cycleService.js # Cycle-related domain workflows.
-│ └── bookService.js # Book-related business logic.
-│
-├── routes/ # Route modules mounted under /api/v1.
-│ ├── auth.routes.js # Public authentication and token exchange routes.
-│ ├── users.routes.js # User onboarding and approval-related routes.
-│ ├── cycles.routes.js # Protected cycle endpoints.
-│ ├── schedules.routes.js # Protected schedule endpoints.
-│ ├── userRoutes.js # Legacy alias or compatibility route entry.
-│ ├── cycleRoutes.js # Legacy alias or compatibility route entry.
-│ ├── scheduleRoutes.js # Legacy alias or compatibility route entry.
-│ ├── bookRoutes.js # Legacy/adjacent book routes.
-│ ├── forumRoutes.js # Forum-related routing placeholder.
-│ └── \*.test.js # Route-focused tests for auth, users, cycles, and schedules.
-│
-└── utils/ # Shared helper utilities.
+Use Node 24 with npm. From `mp-back`, install the locked dependencies and start the development server.
 
-## 2. Routing and API Conventions
+```sh
+npm ci
+npm run dev
+```
 
-- All protected API endpoints should be mounted under /api/v1.
-- Public authentication routes should remain separate from protected user, cycle, and schedule endpoints.
-- Route modules should stay focused on HTTP concerns and delegate business logic to controllers or services.
-- Controllers should validate inputs and pass errors through the Express error middleware.
+`npm start` runs the same entry point without watch mode. The server listens on `http://localhost:3000` by default and accepts `PORT` from the environment. To confirm the prototype is listening, run the `GET /cycles` example with its sample request body. [HTTP examples](api.http)
 
-## 3. Security and Access Control Chain
+The current app mounts the in-memory cycle router at `/cycles` and reuses the book router as a placeholder at `/forum`, `/schedules` and `/users`. The versioned planning API, Google sign-in, authorization guards and database connections described below are pending implementation.
 
-Protected resources should be guarded in this order:
+## Architecture
 
-1. requireAuth
-   - Validates the JWT from the Authorization header.
-   - Loads user metadata into req.user.
+| Area | Responsibility |
+| --- | --- |
+| [`src/server.js`](src/server.js) | Entry point for `npm run dev` and `npm start`. Starts the HTTP listener. Base startup will also validate runtime configuration and initialize the required databases. |
+| [`src/app.js`](src/app.js) | Composes Express middleware and routers and exports the app without opening a listener. This is the app Supertest will import. |
+| [`src/routes`](src/routes) and [`src/middlewares`](src/middlewares) | Define HTTP routes, validate requests and apply authentication and authorization. The prototype uses `cycleRoutes.js` and `bookRoutes.js`. The domain routers named `*.routes.js` are placeholders for the base. |
+| [`src/controllers`](src/controllers) and [`src/services`](src/services) | Translate HTTP input into domain operations and return results. The current cycle and book services keep their data in memory. |
+| [`src/server/config`](src/server/config) and [`src/models`](src/models) | Contain placeholders for PostgreSQL and MongoDB configuration and models. The nested `src/server/server.js` is also a placeholder. |
 
-2. requireStatus
-   - Blocks access when the user is still PENDING_APPROVAL.
+## Base API and data flow
 
-3. checkIsolation
-   - Confirms the target resource belongs to the authenticated user's scout group.
+- Google sign-in will use `POST /auth/google`. Protected user, cycle and schedule resources will use `/api/v1`. The full route table is in the [HTTP contract](RULES.md#http-contract).
+- For planning requests, authenticate the bearer token and load the current user from PostgreSQL. Require `APPROVED` and enforce the user's group and write permissions. Scope MongoDB reads and writes to the same group, including the parent cycle for schedules. [Identity and permissions](RULES.md#identity-and-permissions)
+- PostgreSQL will own identity, roles and group membership. MongoDB will own cycles and programs with embedded activities. The API passes the resolved authorization context between the two data layers. [Persistence](RULES.md#persistence)
+- The planned development configuration includes `CORS_ORIGINS`, `DATABASE_URL`, `MONGODB_URI`, `GOOGLE_CLIENT_ID`, `JWT_SECRET` and `JWT_EXPIRES_IN`. The base still needs a backend environment example, SQL migration and seed commands. [Application and local setup](RULES.md#application-and-local-setup)
 
-This order ensures that unauthenticated requests are rejected first, pending users are blocked before data access, and cross-group data access is prevented.
+## Verification
 
-## 4. Data Layer Boundaries
-
-- SQL models handle identity, role, and group ownership information.
-- MongoDB models handle dynamic planning resources such as cycles and schedules.
-- The backend should not perform cross-database joins at request time; it should rely on the scoutGroupNumber value already present in the authenticated request context.
-
-## 5. Validation and Error Handling
-
-- Validate req.params, req.body, and req.query before using them in persistence operations.
-- Wrap async handlers in try/catch and forward errors with next(error).
-- Avoid leaking stack traces or sensitive runtime details in production responses.
-
-## 6. Testing Expectations
-
-- Keep route tests close to the corresponding route module.
-- Focus tests on status codes, authentication failures, approval-state blocking, and group-isolation enforcement.
-- Avoid over-mocking when a lightweight integration-style test is sufficient.
+The current smoke check uses the prototype endpoints in [api.http](api.http). The route test files are placeholders and the package has no `npm test` script yet. The base will use Jest and Supertest for request validation, access control and the schedule save round trip. [Backend verification requirements](RULES.md#verification-and-remaining-product-decisions)

@@ -1,100 +1,37 @@
-# Frontend Architecture
+# Make Program frontend
 
-This frontend follows the project rules for a React + Redux + Tailwind application with React Router for navigation, feature-based folders for business modules, and explicit Tailwind utility classes for UI implementation.
+React 19 application built with Vite, React Router 6, Redux Toolkit 2, Tailwind CSS 4 and Axios. The [frontend specification](RULES.md) defines navigation, session behavior and the schedule editor for the project base.
 
-## 1. App Structure
+## Run the current prototype
 
-src/
-├── App.jsx # Root application shell and route configuration.
-├── main.jsx # App entry point; wires Redux store, router, and auth providers.
-├── index.css # Global styles and Tailwind entry directives.
-│
-├── core/ # Shared infrastructure and cross-cutting concerns.
-│ ├── api/
-│ │ └── axiosClient.js # Shared API client with base URL and auth token handling.
-│ ├── context/
-│ │ └── AuthContext.jsx # Authentication context for user session, status, and group association.
-│ └── guards/
-│ ├── AuthGuard.jsx # Protects private routes for unauthenticated users.
-│ └── StatusGuard.jsx # Blocks access while the user is still pending approval.
-│
-├── store/ # Redux Toolkit configuration.
-│ ├── index.js # Store setup and slice composition.
-│ └── hooks.js # Typed dispatch and selector hooks.
-│
-├── components/ # Shared presentational UI building blocks.
-│ ├── Button.jsx # Reusable button variants.
-│ ├── Input.jsx # Standardized input field with validation states.
-│ ├── NavBar.jsx # Global responsive header with contextual actions.
-│ └── Table.jsx # Flexible table layout component.
-│
-├── features/ # Feature-based modules with isolated logic and UI.
-│ ├── auth/
-│ │ ├── components/
-│ │ │ ├── GoogleLoginButton.jsx
-│ │ │ └── OnboardingForm.jsx
-│ │ ├── pages/
-│ │ │ ├── LoginPage.jsx
-│ │ │ └── OnboardingPage.jsx
-│ │ └── authSlice.js # Auth-related metadata and onboarding state.
-│ │
-│ ├── cycles/
-│ │ ├── components/
-│ │ │ ├── CycleCard.jsx
-│ │ │ └── CyclesGrid.jsx
-│ │ ├── pages/
-│ │ │ └── CyclesDashboardPage.jsx
-│ │ └── cycleSlice.js # Cycle list and cycle-scoped data state.
-│ │
-│ ├── schedules/
-│ │ ├── components/
-│ │ │ ├── ActivitiesTable.jsx
-│ │ │ ├── ActivityDetailForm.jsx
-│ │ │ └── GoalsList.jsx
-│ │ ├── hooks/
-│ │ │ └── useDebounce.js # Debounced sync for form editing UX.
-│ │ ├── pages/
-│ │ │ ├── SchedulesListPage.jsx
-│ │ │ └── ScheduleDetailPage.jsx
-│ │ └── schedulesSlice.js # Shared schedule state and selected activity state.
-│ │
-│ └── sandbox/
-│ ├── components/
-│ │ ├── BlankCanvasForm.jsx
-│ │ └── ExportPDFButton.jsx
-│ └── pages/
-│ └── SandboxPage.jsx
-│
-└── utils/
-└── pdfExporter.js # Shared PDF export helper for schedules and sandbox content.
+Use Node 24 with npm. From `mp-front`, install the locked dependencies and start Vite.
 
-## 2. Routing and Page Responsibilities
+```sh
+npm ci
+npm run dev
+```
 
-The app is organized around the following public and protected routes:
+Open the URL printed by Vite and visit `/schedule` to build a draft and export it through the browser's print dialog. The sandbox works without the backend. The package also provides `npm run lint`, `npm run build` and `npm run preview`.
 
-- /login: public login experience with Google OAuth only.
-- /onboarding: first-time user registration and scout group assignment.
-- /cycles: authenticated dashboard of approved cycles.
-- /cycles/:cycleId/schedules: cycle-scoped schedule list.
-- /cycles/:cycleId/schedules/:scheduleId: detailed schedule editor.
-- /schedule: public sandbox creator that stays local and does not dispatch backend calls.
+The cycle and schedule screens currently make API reads. The checked-in [environment example](.env.example) and Axios fallback use `http://localhost:5000/api/v1`, while the checked-in backend starts at `http://localhost:3000` and serves prototype routes. The private flow requires the base API described in the [backend specification](../mp-back/RULES.md#http-contract).
 
-## 3. State Management Rules
+## Architecture
 
-- Use Redux Toolkit for global, shared data such as cycles, schedules, and auth metadata.
-- Keep transient UI state local when it is tied to a single form or interaction.
-- Use local form buffering for the schedule detail editor so typing does not trigger immediate parent re-renders or network calls.
-- Preserve the single source of truth by fetching shared data once at the feature or layout level.
+| Area | Responsibility |
+| --- | --- |
+| [`src/main.jsx`](src/main.jsx) and [`src/App.jsx`](src/App.jsx) | The entry point mounts Redux and `AuthProvider`. `App.jsx` owns the browser router, global navbar and route guards. |
+| [`src/core`](src/core) | Shared Axios client, auth context and guards. The current context starts with a simulated session, and Axios reads its bearer token from browser storage. The base will use the in-memory context session as the source for both. |
+| [`src/store`](src/store) and [`src/features`](src/features) | Configure Redux Toolkit and organize features by domain. Use `useAppDispatch` and `useAppSelector` to access shared API data. The existing `authSlice` is part of the prototype. In the base, Redux stores cycle and schedule data while `AuthContext` owns the active session. |
+| [`src/components`](src/components) and [`src/index.css`](src/index.css) | Shared UI, including `NavBar.jsx`, and the Tailwind CSS entry point. |
+| [`src/utils/pdfExporter.js`](src/utils/pdfExporter.js) | Browser print export used by the current sandbox. The base extends local PDF export to the schedule list and detail screens. |
 
-## 4. UI and Styling Conventions
+## Base navigation and data flow
 
-- Build components with functional React components and arrow function syntax.
-- Use Tailwind utility classes directly; avoid inline style objects for layout and visual design.
-- Keep responsiveness mobile-first with explicit md:/lg: breakpoints.
-- Keep the navbar context-aware and driven by AuthContext rather than localStorage or ad-hoc fetches.
+- `/schedule` stays public and local for all session states. Google sign-in, onboarding, `/approval` and the leader's `/users/pending` view are part of the base. The prototype login screen and guards exist, while Google sign-in and the approval views still need integration. [Session and navigation](RULES.md#session-and-navigation)
+- Approved group members access `/cycles` and its schedule routes. The backend enforces group ownership and write permissions. The UI uses the returned `canWrite` value to enable editing. [Session and navigation](RULES.md#session-and-navigation)
+- The editor currently synchronizes activity changes to Redux locally. The base will keep each active draft local while typing and issue `PUT /api/v1/schedules/:id` only when the user selects Save. [Schedule detail and editor](RULES.md#schedule-detail-and-editor)
+- The base uses Vite at `http://localhost:5173`, `VITE_API_URL=http://localhost:3000/api/v1` and a public `VITE_GOOGLE_CLIENT_ID` matching the backend. Send Google sign-in to `POST /auth/google` at the API origin. [Application and local setup](RULES.md#application-and-local-setup)
 
-## 5. Access and Authorization Expectations
+## Verification
 
-- Pending users must be redirected away from private routes.
-- Approved users should only access data scoped to their own scout group.
-- The sandbox route must remain unauthenticated and free of API-backed state mutations.
+For the prototype, use lint and build and exercise `/schedule` in the browser. The package has no `npm test` script yet. The base will use Vitest and React Testing Library for route guards, approval, schedule editing and the local sandbox. [Frontend verification requirements](RULES.md#state-styling-and-verification)
