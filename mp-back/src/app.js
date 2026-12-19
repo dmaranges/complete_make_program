@@ -27,7 +27,6 @@ app.use(express.raw({ type: "application/octet-stream", limit: "2mb" })); // app
 app.use(hpp());
 
 // Rutas
-app.use("/api/books", bookRoutes);
 app.use("/cycles", cycleRoutes);
 app.use("/forum", bookRoutes);
 app.use("/schedules", bookRoutes);
