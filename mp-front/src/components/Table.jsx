@@ -15,6 +15,7 @@ const Table = ({ columns = [], data = [], className = "" }) => {
             {columns.map((column) => (
               <th
                 key={column.key}
+                scope="col"
                 className="px-4 py-3 text-left text-sm font-semibold text-slate-900"
               >
                 {column.label}
@@ -25,7 +26,7 @@ const Table = ({ columns = [], data = [], className = "" }) => {
         <tbody>
           {data.map((row, index) => (
             <tr
-              key={index}
+              key={row.id ?? index}
               className="border-b border-slate-200 hover:bg-slate-50 transition"
             >
               {columns.map((column) => (

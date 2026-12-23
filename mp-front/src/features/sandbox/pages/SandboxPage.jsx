@@ -1,17 +1,26 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
+import Button from "../../../components/Button";
+import Table from "../../../components/Table";
 import BlankCanvasForm from "../components/BlankCanvasForm";
 import ExportPDFButton from "../components/ExportPDFButton";
 
 const SandboxPage = () => {
   const [activities, setActivities] = useState([]);
   const [goals, setGoals] = useState([]);
+  const activityForm = useRef(null);
+  const hasActivities = activities.length > 0;
 
   const handleAddActivity = (activity) => {
-    setActivities([...activities, activity]);
+    setActivities((currentActivities) => [...currentActivities, activity]);
+    const disclosure = activityForm.current;
+    disclosure?.removeAttribute("open");
+    disclosure?.querySelector("summary")?.focus();
   };
 
-  const handleRemoveActivity = (index) => {
-    setActivities(activities.filter((_, i) => i !== index));
+  const handleRemoveActivity = (id) => {
+    setActivities((currentActivities) =>
+      currentActivities.filter((activity) => activity.id !== id)
+    );
   };
 
   const handleAddGoal = (goal) => {
@@ -22,20 +31,60 @@ const SandboxPage = () => {
     setGoals(goals.filter((_, i) => i !== index));
   };
 
-  return (
-    <div className="p-6 max-w-6xl mx-auto">
-      <div className="mb-8">
-        <h1 className="text-4xl font-bold text-slate-900 mb-2">
-          Create Program
-        </h1>
-        <p className="text-slate-600">
-          Create a schedule without saving to the database
-        </p>
-      </div>
+  const activityColumns = [
+    { key: "startTime", label: "Start Time" },
+    { key: "title", label: "Activity Name" },
+    {
+      key: "responsible",
+      label: "Responsible Person",
+      render: (responsible) => responsible || "Unassigned",
+    },
+    {
+      key: "actions",
+      label: "Actions",
+      render: (_, activity) => (
+        <div className="flex flex-wrap gap-2">
+          <Button variant="secondary" className="min-h-11" disabled>
+            Edit<span className="sr-only"> {activity.title}</span>
+          </Button>
+          <Button
+            variant="danger"
+            className="min-h-11"
+            onClick={() => handleRemoveActivity(activity.id)}
+          >
+            Remove<span className="sr-only"> {activity.title}</span>
+          </Button>
+        </div>
+      ),
+    },
+  ];
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2">
-          <div className="bg-white p-6 rounded-lg shadow-md mb-6">
+  return (
+    <main className="mx-auto w-full max-w-6xl px-4 py-6 text-left md:px-6">
+      <h1>Create Program</h1>
+
+      <section
+        aria-label="Activities"
+        className="space-y-4 rounded-lg bg-white p-4 shadow-md md:p-6"
+      >
+        {hasActivities && (
+          <Table
+            columns={activityColumns}
+            data={activities}
+            className="rounded-md border border-slate-200"
+          />
+        )}
+        <details ref={activityForm}>
+          <summary className="inline-flex min-h-11 cursor-pointer list-none items-center rounded-md bg-blue-600 px-4 py-2 font-medium text-white hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 [&::-webkit-details-marker]:hidden">
+            Add Activity
+          </summary>
+          <BlankCanvasForm onAddActivity={handleAddActivity} />
+        </details>
+      </section>
+
+      {hasActivities && (
+        <div className="mt-6 grid gap-6 lg:grid-cols-3">
+          <div className="rounded-lg bg-white p-4 shadow-md md:p-6 lg:col-span-2">
             <h2 className="text-2xl font-semibold text-slate-900 mb-4">
               Day Goals
             </h2>
@@ -68,49 +117,15 @@ const SandboxPage = () => {
             />
           </div>
 
-          <div className="bg-white p-6 rounded-lg shadow-md">
-            <h2 className="text-2xl font-semibold text-slate-900 mb-4">
-              Activities
-            </h2>
-            <BlankCanvasForm onAddActivity={handleAddActivity} />
-            <div className="mt-6 space-y-4">
-              {activities.map((activity, index) => (
-                <div
-                  key={index}
-                  className="p-4 bg-gray-50 rounded-md border border-slate-200"
-                >
-                  <div className="flex justify-between items-start">
-                    <div>
-                      <h3 className="font-semibold text-slate-900">
-                        {activity.title}
-                      </h3>
-                      <p className="text-sm text-slate-600">
-                        {activity.startTime} - {activity.endTime}
-                      </p>
-                    </div>
-                    <button
-                      onClick={() => handleRemoveActivity(index)}
-                      className="text-red-600 hover:text-red-800 font-bold"
-                    >
-                      ✕
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-
-        <div className="lg:col-span-1">
-          <div className="bg-white p-6 rounded-lg shadow-md sticky top-20">
+          <div className="h-fit rounded-lg bg-white p-4 shadow-md md:p-6">
             <h2 className="text-2xl font-semibold text-slate-900 mb-4">
               Export
             </h2>
             <ExportPDFButton activities={activities} goals={goals} />
           </div>
         </div>
-      </div>
-    </div>
+      )}
+    </main>
   );
 };
 

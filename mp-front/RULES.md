@@ -24,7 +24,7 @@ Use `AuthContext` for the active session, including the token and `SessionUser`.
 | `/cycles` | Approved group members see their cycles. `CyclesGrid` renders `CycleCard` for each cycle with its name, branch, date range and status. Selecting a card navigates to its schedules. |
 | `/cycles/:cycleId/schedules` | Approved group members see a grid of summaries for the selected cycle. The cards show the date and activity count and link to the program editor. The export action generates a PDF of the displayed summaries. |
 | `/cycles/:cycleId/schedules/:scheduleId` | Approved group members view goals and activities. Verify `ScheduleDetail.cycleId` matches the route before displaying it. Enable editing and Save when `canWrite` is true. Export the program locally. |
-| `/schedule` | Public sandbox for guests and signed-in users of any status. Add or remove goals and activities in local React state and export the draft in the browser. Opening and using this route makes no backend request or API-backed Redux dispatch. |
+| `/schedule` | Public sandbox for all session states. Start with **Add Activity**, then manage and export the local draft in the browser. Opening and using this route makes no backend request or API-backed Redux dispatch. |
 | `/members` | Placeholder for the protagonist member summary. It displays a local availability message until the member feature is developed. |
 
 Private guards route guests to `/login`, educators without a group to `/onboarding` and pending or rejected applicants to `/approval`. A leader-only route also checks the role. The API enforces group ownership and permissions. Show distinct loading, empty and error states for requests, including `403` and `404`.
@@ -55,7 +55,14 @@ Use the canonical `ScheduleDetail` and `Activity` field names from the [API cont
 
 Keep the active form draft local so typing does not re-render the parent table. Synchronize that activity on blur or after 1000 ms without typing. When switching activity or initiating Save, consolidate pending input first and prevent stale timers from applying it to the wrong draft. Send `{ date, dayGoals, activities }` to `PUT /api/v1/schedules/:id` only on explicit Save. Validate against the API fields before submission. Use the returned detail on success and retain the draft on failure. A read-only user can view and export the detail.
 
-In the sandbox, use `BlankCanvasForm` and a local export action. Reuse the printable program structure where practical. Keep PDF generation in the browser for the sandbox, the schedule summary list and the schedule editor. Render user-entered content as text in the printable document. The exact print layout is open.
+Keep PDF generation in the browser for the sandbox, the schedule summary list and the schedule editor. Render user-entered content as text in the printable document. The exact print layout is open.
+
+## Public sandbox activity grid
+
+- Show **Add Activity** as the only program action while the draft has no activities. It opens `BlankCanvasForm` with start time (`startTime`), activity name (`title`) and responsible person (`responsible`). Require a start time and a nonblank activity name. Leave the responsible person optional for local drafts.
+- Once an activity exists, show a table with start time, activity name, responsible person and actions, in that order. Put **Edit** and **Remove** in the actions column and **Add Activity** below the table. Keep all four columns available with horizontal scrolling on narrow screens.
+- Save new activities to local state using their generated IDs and remove rows from that local state. Show **Edit** disabled until activity editing and types are defined. The creation form collects the start time only.
+- Show day goals and the existing browser PDF export once the draft contains an activity. Retain goals in local state if all activities are removed, and show them again when an activity is added.
 
 ## State, styling and verification
 

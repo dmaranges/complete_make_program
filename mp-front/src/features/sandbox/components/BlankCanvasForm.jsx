@@ -1,101 +1,54 @@
-import { useState } from "react";
 import { v4 as uuidv4 } from "uuid";
+import Button from "../../../components/Button";
+
+const inputClasses =
+  "mt-1 w-full min-w-0 rounded-md border border-slate-300 px-3 py-2 focus:border-blue-600 focus-visible:outline-2 focus-visible:outline-blue-600";
 
 const BlankCanvasForm = ({ onAddActivity }) => {
-  const [formData, setFormData] = useState({
-    startTime: "09:00",
-    endTime: "10:00",
-    title: "",
-    responsible: "",
-  });
-
-  const handleChange = (e) => {
-    const { name, value } = e.target;
-    setFormData({
-      ...formData,
-      [name]: value,
+  const handleSubmit = (formData) => {
+    onAddActivity({
+      id: uuidv4(),
+      startTime: formData.get("startTime"),
+      title: formData.get("title").trim(),
+      responsible: formData.get("responsible").trim(),
     });
   };
 
-  const handleSubmit = (e) => {
-    e.preventDefault();
-    if (formData.title.trim()) {
-      onAddActivity({
-        id: uuidv4(),
-        ...formData,
-      });
-      setFormData({
-        startTime: "09:00",
-        endTime: "10:00",
-        title: "",
-        responsible: "",
-      });
-    }
-  };
-
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
-      <div className="grid grid-cols-2 gap-4">
-        <div>
-          <label className="block text-sm font-medium text-slate-700 mb-1">
-            Start Time
-          </label>
+    <form
+      action={handleSubmit}
+      className="mt-4 space-y-4 border-t border-slate-200 pt-4"
+    >
+      <div className="grid gap-4 md:grid-cols-3">
+        <label className="block min-w-0 text-sm font-medium text-slate-700">
+          Start Time
           <input
             type="time"
             name="startTime"
-            value={formData.startTime}
-            onChange={handleChange}
-            className="w-full px-3 py-2 border border-slate-300 rounded-md focus:ring-2 focus:ring-blue-600 outline-none"
+            defaultValue="09:00"
+            required
+            className={inputClasses}
           />
-        </div>
-        <div>
-          <label className="block text-sm font-medium text-slate-700 mb-1">
-            End Time
-          </label>
+        </label>
+        <label className="block min-w-0 text-sm font-medium text-slate-700">
+          Activity Name
           <input
-            type="time"
-            name="endTime"
-            value={formData.endTime}
-            onChange={handleChange}
-            className="w-full px-3 py-2 border border-slate-300 rounded-md focus:ring-2 focus:ring-blue-600 outline-none"
+            type="text"
+            name="title"
+            required
+            pattern={".*\\S.*"}
+            className={inputClasses}
           />
-        </div>
-      </div>
-
-      <div>
-        <label className="block text-sm font-medium text-slate-700 mb-1">
-          Activity Title
         </label>
-        <input
-          type="text"
-          name="title"
-          value={formData.title}
-          onChange={handleChange}
-          placeholder="Enter activity name"
-          className="w-full px-3 py-2 border border-slate-300 rounded-md focus:ring-2 focus:ring-blue-600 outline-none"
-        />
-      </div>
-
-      <div>
-        <label className="block text-sm font-medium text-slate-700 mb-1">
+        <label className="block min-w-0 text-sm font-medium text-slate-700">
           Responsible Person
+          <input type="text" name="responsible" className={inputClasses} />
         </label>
-        <input
-          type="text"
-          name="responsible"
-          value={formData.responsible}
-          onChange={handleChange}
-          placeholder="Who will lead this activity?"
-          className="w-full px-3 py-2 border border-slate-300 rounded-md focus:ring-2 focus:ring-blue-600 outline-none"
-        />
       </div>
 
-      <button
-        type="submit"
-        className="w-full px-4 py-2 bg-blue-600 text-white font-medium rounded-md hover:bg-blue-700 transition"
-      >
-        Add Activity
-      </button>
+      <Button type="submit" className="min-h-11">
+        Save Activity
+      </Button>
     </form>
   );
 };
