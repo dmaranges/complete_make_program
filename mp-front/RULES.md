@@ -25,20 +25,22 @@ Use `AuthContext` for the active session, including the token and `SessionUser`.
 | `/cycles/:cycleId/schedules` | Approved group members see a grid of summaries for the selected cycle. The cards show the date and activity count and link to the program editor. The export action generates a PDF of the displayed summaries. |
 | `/cycles/:cycleId/schedules/:scheduleId` | Approved group members view goals and activities. Verify `ScheduleDetail.cycleId` matches the route before displaying it. Enable editing and Save when `canWrite` is true. Export the program locally. |
 | `/schedule` | Public sandbox for guests and signed-in users of any status. Add or remove goals and activities in local React state and export the draft in the browser. Opening and using this route makes no backend request or API-backed Redux dispatch. |
+| `/members` | Placeholder for the protagonist member summary. It displays a local availability message until the member feature is developed. |
 
 Private guards route guests to `/login`, educators without a group to `/onboarding` and pending or rejected applicants to `/approval`. A leader-only route also checks the role. The API enforces group ownership and permissions. Show distinct loading, empty and error states for requests, including `403` and `404`.
 
 ## Global navigation
 
-Use `src/components/NavBar.jsx` on all screens. Keep the header visible at the top, with the logo and title on the left linking to `/` and contextual actions on the right. Use a responsive flex layout with the shared spacing scale.
+Use `src/components/NavBar.jsx` on all screens. Keep the header visible at the top and the application title linked to `/`. Use a two-column grid for the main actions on phones and a horizontal layout from the `md:` breakpoint. Mark the active page and use visible focus styles and touch-friendly controls.
 
-| Session | Navbar actions |
+| Action | Destination and behavior |
 | --- | --- |
-| Guest | **Create Program** opens `/schedule`. **Login** opens `/login`. |
-| Signed-in user onboarding, pending or rejected | **Create Program** and an avatar menu with **Sign Out**. |
-| Approved group member | **My Cycles** opens `/cycles`. Show **Create Program** and the avatar menu. Show the applicants link to `GROUP_LEADER` users. |
+| **New Activity** | Opens the local sandbox at `/schedule`, where the user can add an activity to a draft. |
+| **Program Cycles** | Opens `/cycles` through the existing route guards. |
+| **Member Summary** | Opens the protagonist member summary placeholder at `/members`. |
+| **Log In / Profile** | Guests open `/login`. Signed-in users can expand **Profile** to view the active session's name and email and select **Sign Out**. |
 
-Read the session from `AuthContext`. The navbar does not start its own API requests or read browser storage. The Create Program action opens the local sandbox from every session state.
+Show all three feature links in every session state. Read session details only from `AuthContext` and leave authorization to the route guards and API. Keep role-specific navigation and access to member data for the user-management work.
 
 ## Schedule detail and editor
 

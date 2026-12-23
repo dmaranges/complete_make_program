@@ -37,3 +37,4 @@ When a change affects local setup, available commands or architecture, update th
 
 - Split frontend and backend rules, resolved the public sandbox and approval inconsistencies, defined the shared data and API contract, and documented what the base supports. [Frontend](mp-front/RULES.md) · [Backend](mp-back/RULES.md)
 - Reconciled the README architecture and startup instructions with the current entry points, then cross-linked each README with its package specification. [Frontend README](mp-front/README.md) · [Backend README](mp-back/Readme.md)
+- Defined the responsive primary navigation for activities, program cycles, protagonist members and the session account control. [Frontend navigation](mp-front/RULES.md#global-navigation)
