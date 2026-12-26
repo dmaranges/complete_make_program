@@ -3,9 +3,9 @@ import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import AuthContext from "../core/context/AuthContext";
 
 const mainLinks = [
-  { to: "/schedule", label: "New Activity" },
-  { to: "/cycles", label: "Program Cycles" },
-  { to: "/members", label: "Member Summary" },
+  { to: "/schedule", labelKey: "newActivity" },
+  { to: "/cycles", labelKey: "cycles" },
+  { to: "/members", labelKey: "members" },
 ];
 
 const controlClasses =
@@ -15,9 +15,10 @@ const linkClasses = `${controlClasses} justify-center text-center aria-[current=
 
 /**
  * Renders the primary navigation and the current session's account control.
+ * @param {object} props - Active language, navigation labels, and language switch handler.
  * @returns {import("react").ReactElement}
  */
-const NavBar = () => {
+const NavBar = ({ language, labels, onLanguageChange }) => {
   const { user, logout } = use(AuthContext);
   const { key: locationKey } = useLocation();
   const navigate = useNavigate();
@@ -29,7 +30,8 @@ const NavBar = () => {
 
   return (
     <nav
-      aria-label="Main navigation"
+      aria-label={labels.main}
+      lang={language}
       className="sticky top-0 z-40 flex flex-col gap-1 border-b border-slate-200 bg-white px-3 py-2 md:flex-row md:items-center md:justify-between md:gap-6 md:px-5 lg:px-6"
     >
       <Link
@@ -39,18 +41,26 @@ const NavBar = () => {
         Make Program
       </Link>
       <ul className="grid grid-cols-2 gap-1 md:flex md:flex-wrap md:justify-end md:gap-2">
-        {mainLinks.map(({ to, label }) => (
+        {mainLinks.map(({ to, labelKey }) => (
           <li key={to}>
             <NavLink to={to} className={linkClasses}>
-              {label}
+              {labels[labelKey]}
             </NavLink>
           </li>
         ))}
-        <li>
+        <li className="flex min-w-0 items-center gap-1">
+          <button
+            type="button"
+            onClick={onLanguageChange}
+            aria-label={labels.changeLanguage}
+            className={`${controlClasses} shrink-0 justify-center`}
+          >
+            {labels.languageCode}
+          </button>
           {user ? (
-            <details key={locationKey} className="group relative">
+            <details key={locationKey} className="group relative min-w-0 flex-1">
               <summary className={`${linkClasses} cursor-pointer list-none [&::-webkit-details-marker]:hidden`}>
-                Profile
+                {labels.profile}
                 <span aria-hidden="true" className="group-open:rotate-180">
                   ▾
                 </span>
@@ -65,13 +75,13 @@ const NavBar = () => {
                   onClick={handleLogout}
                   className={`${controlClasses} w-full justify-start`}
                 >
-                  Sign Out
+                  {labels.signOut}
                 </button>
               </div>
             </details>
           ) : (
-            <NavLink to="/login" className={linkClasses}>
-              Log In
+            <NavLink to="/login" className={`${linkClasses} min-w-0 flex-1`}>
+              {labels.signIn}
             </NavLink>
           )}
         </li>

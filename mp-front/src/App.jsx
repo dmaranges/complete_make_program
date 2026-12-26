@@ -1,7 +1,9 @@
 import { BrowserRouter as Router, Routes, Route, Navigate } from "react-router-dom";
+import { useState } from "react";
 import AuthGuard from "./core/guards/AuthGuard";
 import StatusGuard from "./core/guards/StatusGuard";
 import NavBar from "./components/NavBar";
+import { translations } from "./core/i18n/translations";
 
 // Pages
 import LoginPage from "./features/auth/pages/LoginPage";
@@ -11,14 +13,47 @@ import SchedulesListPage from "./features/schedules/pages/SchedulesListPage";
 import ScheduleDetailPage from "./features/schedules/pages/ScheduleDetailPage";
 import SandboxPage from "./features/sandbox/pages/SandboxPage";
 
+const languageStorageKey = "make-program.language";
+
+const getInitialLanguage = () => {
+  try {
+    return window.localStorage.getItem(languageStorageKey) === "es" ? "es" : "en";
+  } catch {
+    return "en";
+  }
+};
+
 const App = () => {
+  const [language, setLanguage] = useState(getInitialLanguage);
+  const labels = translations[language];
+
+  const handleLanguageChange = () => {
+    const nextLanguage = language === "en" ? "es" : "en";
+    setLanguage(nextLanguage);
+    try {
+      window.localStorage.setItem(languageStorageKey, nextLanguage);
+    } catch {
+      // Keep the language in memory when browser storage is unavailable.
+    }
+  };
+
   return (
     <Router>
-      <NavBar />
+      <NavBar
+        language={language}
+        labels={labels.navigation}
+        onLanguageChange={handleLanguageChange}
+      />
       <Routes>
         {/* Public Routes */}
-        <Route path="/login" element={<LoginPage />} />
-        <Route path="/schedule" element={<SandboxPage />} />
+        <Route
+          path="/login"
+          element={<LoginPage language={language} labels={labels.login} />}
+        />
+        <Route
+          path="/schedule"
+          element={<SandboxPage language={language} labels={labels.sandbox} />}
+        />
         <Route
           path="/members"
           element={

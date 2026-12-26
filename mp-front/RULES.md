@@ -39,8 +39,11 @@ Use `src/components/NavBar.jsx` on all screens. Keep the header visible at the t
 | **Program Cycles** | Opens `/cycles` through the existing route guards. |
 | **Member Summary** | Opens the protagonist member summary placeholder at `/members`. |
 | **Log In / Profile** | Guests open `/login`. Signed-in users can expand **Profile** to view the active session's name and email and select **Sign Out**. |
+| **Language** | Switches between English and Spanish from the control next to **Log In / Profile** in every session state. |
 
 Show all three feature links in every session state. Read session details only from `AuthContext` and leave authorization to the route guards and API. Keep role-specific navigation and access to member data for the user-management work.
+
+Bundle the translations for navigation, sign-in, the sandbox and its PDF in `src/core/i18n/translations.js`. Switch languages without reloading, requesting a translation file or clearing the active draft. Default to English and remember the selection in browser storage when available.
 
 ## Schedule detail and editor
 
@@ -61,8 +64,9 @@ Keep PDF generation in the browser for the sandbox, the schedule summary list an
 
 - Show **Add Activity** as the only program action while the draft has no activities. It opens `BlankCanvasForm` with start time (`startTime`), activity name (`title`) and responsible person (`responsible`). Require a start time and a nonblank activity name. Leave the responsible person optional for local drafts.
 - Once an activity exists, show a table with start time, activity name, responsible person and actions, in that order. Put **Edit** and **Remove** in the actions column and **Add Activity** below the table. Keep all four columns available with horizontal scrolling on narrow screens.
-- Save new activities to local state using their generated IDs and remove rows from that local state. Show **Edit** disabled until activity editing and types are defined. The creation form collects the start time only.
-- Show day goals and the existing browser PDF export once the draft contains an activity. Retain goals in local state if all activities are removed, and show them again when an activity is added.
+- Save new activities to local state using their generated IDs and remove rows from that local state. **Edit** opens the selected activity with its current start time, name and responsible person, plus optional objectives, introduction, description, closure or debrief, and a materials list. Store materials as an array with one item per nonblank line. The sandbox uses this local activity shape.
+- **Save Activity** updates the same row by ID. **Cancel** discards changes made in the editor. Include the saved details and materials list when exporting the program.
+- Show day goals and the browser PDF export once the draft contains an activity. Retain goals in local state if all activities are removed, and show them again when an activity is added.
 
 ## State, styling and verification
 

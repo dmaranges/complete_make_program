@@ -4,11 +4,14 @@ import Table from "../../../components/Table";
 import BlankCanvasForm from "../components/BlankCanvasForm";
 import ExportPDFButton from "../components/ExportPDFButton";
 
-const SandboxPage = () => {
+const SandboxPage = ({ language, labels }) => {
   const [activities, setActivities] = useState([]);
   const [goals, setGoals] = useState([]);
+  const [editingId, setEditingId] = useState(null);
   const activityForm = useRef(null);
+  const editButton = useRef(null);
   const hasActivities = activities.length > 0;
+  const editingActivity = activities.find((activity) => activity.id === editingId);
 
   const handleAddActivity = (activity) => {
     setActivities((currentActivities) => [...currentActivities, activity]);
@@ -21,6 +24,29 @@ const SandboxPage = () => {
     setActivities((currentActivities) =>
       currentActivities.filter((activity) => activity.id !== id)
     );
+    setEditingId((currentId) => (currentId === id ? null : currentId));
+  };
+
+  const handleEditActivity = (event, id) => {
+    editButton.current = event.currentTarget;
+    activityForm.current?.removeAttribute("open");
+    setEditingId(id);
+  };
+
+  const closeEditor = () => {
+    setEditingId(null);
+    editButton.current?.focus();
+  };
+
+  const handleSaveActivity = (updatedActivity) => {
+    setActivities((currentActivities) =>
+      currentActivities.map((activity) =>
+        activity.id === updatedActivity.id
+          ? { ...activity, ...updatedActivity }
+          : activity
+      )
+    );
+    closeEditor();
   };
 
   const handleAddGoal = (goal) => {
@@ -32,27 +58,31 @@ const SandboxPage = () => {
   };
 
   const activityColumns = [
-    { key: "startTime", label: "Start Time" },
-    { key: "title", label: "Activity Name" },
+    { key: "startTime", label: labels.fields.startTime },
+    { key: "title", label: labels.fields.title },
     {
       key: "responsible",
-      label: "Responsible Person",
-      render: (responsible) => responsible || "Unassigned",
+      label: labels.fields.responsible,
+      render: (responsible) => responsible || labels.unassigned,
     },
     {
       key: "actions",
-      label: "Actions",
+      label: labels.actions,
       render: (_, activity) => (
         <div className="flex flex-wrap gap-2">
-          <Button variant="secondary" className="min-h-11" disabled>
-            Edit<span className="sr-only"> {activity.title}</span>
+          <Button
+            variant="secondary"
+            className="min-h-11"
+            onClick={(event) => handleEditActivity(event, activity.id)}
+          >
+            {labels.edit}<span className="sr-only"> {activity.title}</span>
           </Button>
           <Button
             variant="danger"
             className="min-h-11"
             onClick={() => handleRemoveActivity(activity.id)}
           >
-            Remove<span className="sr-only"> {activity.title}</span>
+            {labels.remove}<span className="sr-only"> {activity.title}</span>
           </Button>
         </div>
       ),
@@ -60,11 +90,11 @@ const SandboxPage = () => {
   ];
 
   return (
-    <main className="mx-auto w-full max-w-6xl px-4 py-6 text-left md:px-6">
-      <h1>Create Program</h1>
+    <main lang={language} className="mx-auto w-full max-w-6xl px-4 py-6 text-left md:px-6">
+      <h1>{labels.title}</h1>
 
       <section
-        aria-label="Activities"
+        aria-label={labels.activities}
         className="space-y-4 rounded-lg bg-white p-4 shadow-md md:p-6"
       >
         {hasActivities && (
@@ -76,17 +106,29 @@ const SandboxPage = () => {
         )}
         <details ref={activityForm}>
           <summary className="inline-flex min-h-11 cursor-pointer list-none items-center rounded-md bg-blue-600 px-4 py-2 font-medium text-white hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 [&::-webkit-details-marker]:hidden">
-            Add Activity
+            {labels.addActivity}
           </summary>
-          <BlankCanvasForm onAddActivity={handleAddActivity} />
+          <BlankCanvasForm labels={labels} onSave={handleAddActivity} />
         </details>
+        {editingActivity && (
+          <section aria-labelledby="sandbox-activity-editor">
+            <h2 id="sandbox-activity-editor">{labels.editActivity}</h2>
+            <BlankCanvasForm
+              key={editingActivity.id}
+              activity={editingActivity}
+              labels={labels}
+              onSave={handleSaveActivity}
+              onCancel={closeEditor}
+            />
+          </section>
+        )}
       </section>
 
       {hasActivities && (
         <div className="mt-6 grid gap-6 lg:grid-cols-3">
           <div className="rounded-lg bg-white p-4 shadow-md md:p-6 lg:col-span-2">
             <h2 className="text-2xl font-semibold text-slate-900 mb-4">
-              Day Goals
+              {labels.goals}
             </h2>
             <div className="space-y-3">
               {goals.map((goal, index) => (
@@ -96,6 +138,8 @@ const SandboxPage = () => {
                 >
                   <span className="text-slate-700">{goal}</span>
                   <button
+                    type="button"
+                    aria-label={`${labels.removeGoal} ${goal}`}
                     onClick={() => handleRemoveGoal(index)}
                     className="text-red-600 hover:text-red-800 font-bold"
                   >
@@ -106,7 +150,8 @@ const SandboxPage = () => {
             </div>
             <input
               type="text"
-              placeholder="Add a goal"
+              placeholder={labels.addGoal}
+              aria-label={labels.addGoal}
               onKeyPress={(e) => {
                 if (e.key === "Enter" && e.target.value) {
                   handleAddGoal(e.target.value);
@@ -119,9 +164,14 @@ const SandboxPage = () => {
 
           <div className="h-fit rounded-lg bg-white p-4 shadow-md md:p-6">
             <h2 className="text-2xl font-semibold text-slate-900 mb-4">
-              Export
+              {labels.export}
             </h2>
-            <ExportPDFButton activities={activities} goals={goals} />
+            <ExportPDFButton
+              activities={activities}
+              goals={goals}
+              language={language}
+              label={labels.exportPdf}
+            />
           </div>
         </div>
       )}

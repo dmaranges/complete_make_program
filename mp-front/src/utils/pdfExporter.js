@@ -1,161 +1,129 @@
-export const exportPDFSchedule = (schedule) => {
-  const { dayGoals = [], activities = [] } = schedule;
+import { translations } from "../core/i18n/translations.js";
 
-  // Generate HTML content for PDF
+const htmlEntities = {
+  "&": "&amp;",
+  "<": "&lt;",
+  ">": "&gt;",
+  '"': "&quot;",
+  "'": "&#39;",
+};
+
+const escapeHtml = (text) =>
+  String(text).replace(/[&<>"']/g, (character) => htmlEntities[character]);
+
+const renderDetail = (label, value) =>
+  value
+    ? `<div class="detail-label">${label}</div><div class="detail-value">${escapeHtml(value)}</div>`
+    : "";
+
+const renderMaterials = (label, materials) => {
+  if (!Array.isArray(materials)) {
+    return renderDetail(label, materials);
+  }
+  if (materials.length === 0) {
+    return "";
+  }
+  return `
+    <div class="detail-label">${label}</div>
+    <ul>${materials.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}</ul>
+  `;
+};
+
+const renderActivityDetail = (activity, { fields, print }) => `
+  <div class="activity-detail">
+    <h3>${escapeHtml(activity.title || print.untitled)}</h3>
+    ${renderDetail(fields.startTime, activity.startTime)}
+    ${renderDetail(print.endTime, activity.endTime)}
+    ${renderDetail(fields.objectives, activity.objectives)}
+    ${renderDetail(fields.introduction, activity.introduction)}
+    ${renderDetail(fields.description, activity.description)}
+    ${renderDetail(print.location, activity.location)}
+    ${renderDetail(print.development, activity.development)}
+    ${renderDetail(fields.closure, activity.closure)}
+    ${renderMaterials(fields.materials, activity.materials)}
+    ${renderDetail(print.resources, activity.resources)}
+    ${renderDetail(print.summary, activity.summary)}
+  </div>
+`;
+
+const renderActivities = (activities, labels) => {
+  if (activities.length === 0) {
+    return "";
+  }
+  const { fields, print } = labels;
+  const hasEndTime = activities.some((activity) => activity.endTime);
+
+  return `
+    <h2>${print.schedule}</h2>
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">${fields.startTime}</th>
+          ${hasEndTime ? `<th scope="col">${print.endTime}</th>` : ""}
+          <th scope="col">${fields.title}</th>
+          <th scope="col">${fields.responsible}</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${activities.map((activity) => `
+          <tr>
+            <td>${escapeHtml(activity.startTime || "-")}</td>
+            ${hasEndTime ? `<td>${escapeHtml(activity.endTime || "-")}</td>` : ""}
+            <td>${escapeHtml(activity.title || "-")}</td>
+            <td>${escapeHtml(activity.responsible || "-")}</td>
+          </tr>
+        `).join("")}
+      </tbody>
+    </table>
+
+    <h2>${print.details}</h2>
+    ${activities.map((activity) => renderActivityDetail(activity, labels)).join("")}
+  `;
+};
+
+const renderGoals = (dayGoals, label) =>
+  dayGoals.length > 0
+    ? `<h2>${label}</h2><ul>${dayGoals.map((goal) => `<li>${escapeHtml(goal)}</li>`).join("")}</ul>`
+    : "";
+
+export const exportPDFSchedule = (schedule, language = "en") => {
+  const { dayGoals = [], activities = [] } = schedule;
+  const locale = language === "es" ? "es" : "en";
+  const labels = translations[locale].sandbox;
+  const printWindow = window.open("", "", "width=800,height=600");
+
+  if (!printWindow) {
+    return;
+  }
+
   const htmlContent = `
     <!DOCTYPE html>
-    <html>
+    <html lang="${locale}">
       <head>
         <meta charset="UTF-8">
-        <title>Schedule Export</title>
+        <title>${labels.print.title}</title>
         <style>
-          body {
-            font-family: Arial, sans-serif;
-            margin: 20px;
-            line-height: 1.6;
-            color: #333;
-          }
+          body { font-family: Arial, sans-serif; margin: 20px; line-height: 1.6; color: #333; }
           h1 { color: #1e40af; border-bottom: 3px solid #1e40af; padding-bottom: 10px; }
           h2 { color: #1e40af; margin-top: 20px; }
-          .goals-section { margin-bottom: 20px; }
-          .goal-item { margin-left: 20px; padding: 8px; background-color: #f0f9ff; border-left: 3px solid #1e40af; margin-bottom: 8px; }
           table { width: 100%; border-collapse: collapse; margin-top: 15px; }
-          th { background-color: #1e40af; color: white; padding: 12px; text-align: left; }
-          td { padding: 10px; border-bottom: 1px solid #ddd; }
+          th { background-color: #1e40af; color: white; text-align: left; }
+          th, td { padding: 10px; border-bottom: 1px solid #ddd; }
           tr:nth-child(even) { background-color: #f9fafb; }
-          .activity-detail { margin-top: 20px; padding: 15px; border: 1px solid #ddd; border-radius: 5px; background-color: #fafafa; }
+          .activity-detail { margin-top: 20px; padding: 15px; border: 1px solid #ddd; border-radius: 5px; }
           .detail-label { font-weight: bold; color: #1e40af; margin-top: 10px; }
-          .detail-value { margin-left: 10px; white-space: pre-wrap; }
+          .detail-value { margin-left: 10px; white-space: pre-wrap; overflow-wrap: anywhere; }
         </style>
       </head>
       <body>
-        <h1>Scout Program Schedule</h1>
-        <p>Generated on ${new Date().toLocaleDateString()}</p>
-
-        ${
-          dayGoals.length > 0
-            ? `
-          <div class="goals-section">
-            <h2>Day Goals</h2>
-            ${dayGoals.map((goal) => `<div class="goal-item">${goal}</div>`).join("")}
-          </div>
-        `
-            : ""
-        }
-
-        ${
-          activities.length > 0
-            ? `
-          <h2>Activities Schedule</h2>
-          <table>
-            <thead>
-              <tr>
-                <th>Start Time</th>
-                <th>End Time</th>
-                <th>Activity</th>
-                <th>Responsible</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${activities
-                .map(
-                  (activity) => `
-                <tr>
-                  <td>${activity.startTime || "-"}</td>
-                  <td>${activity.endTime || "-"}</td>
-                  <td>${activity.title || "-"}</td>
-                  <td>${activity.responsible || "-"}</td>
-                </tr>
-              `,
-                )
-                .join("")}
-            </tbody>
-          </table>
-
-          <h2>Activity Details</h2>
-          ${activities
-            .map(
-              (activity) => `
-            <div class="activity-detail">
-              <h3>${activity.title || "Untitled Activity"}</h3>
-              <div class="detail-label">Time:</div>
-              <div class="detail-value">${activity.startTime || "-"} to ${activity.endTime || "-"}</div>
-              
-              ${
-                activity.objectives
-                  ? `
-                <div class="detail-label">Objectives:</div>
-                <div class="detail-value">${activity.objectives}</div>
-              `
-                  : ""
-              }
-              
-              ${
-                activity.location
-                  ? `
-                <div class="detail-label">Location:</div>
-                <div class="detail-value">${activity.location}</div>
-              `
-                  : ""
-              }
-              
-              ${
-                activity.materials
-                  ? `
-                <div class="detail-label">Materials:</div>
-                <div class="detail-value">${activity.materials}</div>
-              `
-                  : ""
-              }
-              
-              ${
-                activity.development
-                  ? `
-                <div class="detail-label">Development:</div>
-                <div class="detail-value">${activity.development}</div>
-              `
-                  : ""
-              }
-              
-              ${
-                activity.closure
-                  ? `
-                <div class="detail-label">Closure:</div>
-                <div class="detail-value">${activity.closure}</div>
-              `
-                  : ""
-              }
-              
-              ${
-                activity.resources
-                  ? `
-                <div class="detail-label">Resources:</div>
-                <div class="detail-value">${activity.resources}</div>
-              `
-                  : ""
-              }
-              
-              ${
-                activity.summary
-                  ? `
-                <div class="detail-label">Summary:</div>
-                <div class="detail-value">${activity.summary}</div>
-              `
-                  : ""
-              }
-            </div>
-          `,
-            )
-            .join("")}
-        `
-            : ""
-        }
+        <h1>${labels.print.heading}</h1>
+        <p>${labels.print.date} ${new Date().toLocaleDateString(locale)}</p>
+        ${renderGoals(dayGoals, labels.goals)}
+        ${renderActivities(activities, labels)}
       </body>
     </html>
   `;
 
-  // Open print dialog
-  const printWindow = window.open("", "", "width=800,height=600");
   printWindow.document.write(htmlContent);
   printWindow.document.close();
   printWindow.print();
