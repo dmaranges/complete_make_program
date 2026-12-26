@@ -1,3 +1,10 @@
+export const scoutBranches = {
+  cubs: "Lobatos y Lobeznas",
+  scouts: "Scouts",
+  caminantes: "Caminantes",
+  rovers: "Rovers",
+};
+
 export const translations = {
   en: {
     navigation: {
@@ -22,6 +29,7 @@ export const translations = {
       actions: "Actions",
       addActivity: "Add Activity",
       editActivity: "Edit Activity",
+      activityDetails: "Activity Details",
       saveActivity: "Save Activity",
       edit: "Edit",
       remove: "Remove",
@@ -33,7 +41,13 @@ export const translations = {
       removeGoal: "Remove goal",
       export: "Export",
       exportPdf: "Export to PDF",
+      activityTypes: {
+        educational: "Educational",
+        itinerary: "Itinerary",
+        group: "Group Activity",
+      },
       fields: {
+        type: "Activity Type",
         startTime: "Start Time",
         title: "Activity Name",
         responsible: "Responsible Person",
@@ -42,6 +56,7 @@ export const translations = {
         description: "Description",
         closure: "Closure or Debrief",
         materials: "Materials List",
+        branches: "Participating Branches",
       },
       print: {
         title: "Schedule Export",
@@ -81,6 +96,7 @@ export const translations = {
       actions: "Acciones",
       addActivity: "Añadir actividad",
       editActivity: "Editar actividad",
+      activityDetails: "Detalles de la actividad",
       saveActivity: "Guardar actividad",
       edit: "Editar",
       remove: "Quitar",
@@ -92,7 +108,13 @@ export const translations = {
       removeGoal: "Quitar objetivo",
       export: "Exportar",
       exportPdf: "Exportar a PDF",
+      activityTypes: {
+        educational: "Educativa",
+        itinerary: "Itinerario",
+        group: "Grupal",
+      },
       fields: {
+        type: "Tipo de actividad",
         startTime: "Hora de inicio",
         title: "Nombre de la actividad",
         responsible: "Persona responsable",
@@ -101,6 +123,7 @@ export const translations = {
         description: "Descripción",
         closure: "Cierre o recupero",
         materials: "Lista de materiales",
+        branches: "Ramas participantes",
       },
       print: {
         title: "Exportación del programa",

@@ -1,4 +1,4 @@
-import { translations } from "../core/i18n/translations.js";
+import { scoutBranches, translations } from "../core/i18n/translations.js";
 
 const htmlEntities = {
   "&": "&amp;",
@@ -16,35 +16,49 @@ const renderDetail = (label, value) =>
     ? `<div class="detail-label">${label}</div><div class="detail-value">${escapeHtml(value)}</div>`
     : "";
 
-const renderMaterials = (label, materials) => {
-  if (!Array.isArray(materials)) {
-    return renderDetail(label, materials);
+const renderList = (label, items) => {
+  if (!Array.isArray(items)) {
+    return renderDetail(label, items);
   }
-  if (materials.length === 0) {
+  if (items.length === 0) {
     return "";
   }
   return `
     <div class="detail-label">${label}</div>
-    <ul>${materials.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}</ul>
+    <ul>${items.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}</ul>
   `;
 };
 
-const renderActivityDetail = (activity, { fields, print }) => `
-  <div class="activity-detail">
-    <h3>${escapeHtml(activity.title || print.untitled)}</h3>
-    ${renderDetail(fields.startTime, activity.startTime)}
-    ${renderDetail(print.endTime, activity.endTime)}
+const renderEducationalDetails = (activity, { fields, print }) => `
     ${renderDetail(fields.objectives, activity.objectives)}
     ${renderDetail(fields.introduction, activity.introduction)}
     ${renderDetail(fields.description, activity.description)}
     ${renderDetail(print.location, activity.location)}
     ${renderDetail(print.development, activity.development)}
     ${renderDetail(fields.closure, activity.closure)}
-    ${renderMaterials(fields.materials, activity.materials)}
+    ${renderList(fields.materials, activity.materials)}
     ${renderDetail(print.resources, activity.resources)}
     ${renderDetail(print.summary, activity.summary)}
-  </div>
 `;
+
+const renderActivityDetail = (activity, labels) => {
+  const { fields, print, activityTypes } = labels;
+  const type = activity.type ?? "educational";
+  const branches = type === "group"
+    ? (activity.branches ?? []).map((branch) => scoutBranches[branch]).filter(Boolean)
+    : [];
+
+  return `
+    <div class="activity-detail">
+      <h3>${escapeHtml(activity.title || print.untitled)}</h3>
+      ${renderDetail(fields.type, activityTypes[type])}
+      ${renderDetail(fields.startTime, activity.startTime)}
+      ${renderDetail(print.endTime, activity.endTime)}
+      ${type === "itinerary" ? "" : renderEducationalDetails(activity, labels)}
+      ${renderList(fields.branches, branches)}
+    </div>
+  `;
+};
 
 const renderActivities = (activities, labels) => {
   if (activities.length === 0) {

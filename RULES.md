@@ -40,3 +40,4 @@ When a change affects local setup, available commands or architecture, update th
 - Defined the responsive primary navigation for activities, program cycles, protagonist members and the session account control. [Frontend navigation](mp-front/RULES.md#global-navigation)
 - Defined the four-column activity grid and the Add Activity empty state for the public sandbox. [Sandbox activity grid](mp-front/RULES.md#public-sandbox-activity-grid)
 - Defined local activity editing, detailed PDF export and a bundled English and Spanish catalog. [Sandbox activity grid](mp-front/RULES.md#public-sandbox-activity-grid) · [Global navigation](mp-front/RULES.md#global-navigation)
+- Defined Educational, Itinerary and Group Activity types and the participating branch catalog for the public sandbox. [Sandbox activity grid](mp-front/RULES.md#public-sandbox-activity-grid)

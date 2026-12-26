@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { translations } from "./translations.js";
+import { scoutBranches, translations } from "./translations.js";
 
 const labelPaths = (labels) =>
   Object.entries(labels).flatMap(([key, value]) => {
@@ -13,7 +13,13 @@ const labelPaths = (labels) =>
 
 test("English and Spanish provide the same nonempty labels", () => {
   assert.deepEqual(labelPaths(translations.es).sort(), labelPaths(translations.en).sort());
+  assert.deepEqual(Object.keys(translations.es.sandbox.activityTypes), [
+    "educational",
+    "itinerary",
+    "group",
+  ]);
   assert.deepEqual(Object.keys(translations.es.sandbox.fields), [
+    "type",
     "startTime",
     "title",
     "responsible",
@@ -22,5 +28,15 @@ test("English and Spanish provide the same nonempty labels", () => {
     "description",
     "closure",
     "materials",
+    "branches",
+  ]);
+});
+
+test("the activity branch catalog uses the agreed names", () => {
+  assert.deepEqual(Object.values(scoutBranches), [
+    "Lobatos y Lobeznas",
+    "Scouts",
+    "Caminantes",
+    "Rovers",
   ]);
 });

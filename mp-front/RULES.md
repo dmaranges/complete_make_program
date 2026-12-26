@@ -62,11 +62,16 @@ Keep PDF generation in the browser for the sandbox, the schedule summary list an
 
 ## Public sandbox activity grid
 
-- Show **Add Activity** as the only program action while the draft has no activities. It opens `BlankCanvasForm` with start time (`startTime`), activity name (`title`) and responsible person (`responsible`). Require a start time and a nonblank activity name. Leave the responsible person optional for local drafts.
-- Once an activity exists, show a table with start time, activity name, responsible person and actions, in that order. Put **Edit** and **Remove** in the actions column and **Add Activity** below the table. Keep all four columns available with horizontal scrolling on narrow screens.
-- Save new activities to local state using their generated IDs and remove rows from that local state. **Edit** opens the selected activity with its current start time, name and responsible person, plus optional objectives, introduction, description, closure or debrief, and a materials list. Store materials as an array with one item per nonblank line. The sandbox uses this local activity shape.
-- **Save Activity** updates the same row by ID. **Cancel** discards changes made in the editor. Include the saved details and materials list when exporting the program.
+- Show **Add Activity** as the only program action while the draft has no activities. Creation and editing use `BlankCanvasForm` with `type`, start time (`startTime`), activity name (`title`) and responsible person (`responsible`). Require a start time and a nonblank activity name. Default to Educational when a draft has no activity type yet.
+- Once an activity exists, show a table with start time, activity name, responsible person and actions, in that order. Show the localized type below the activity name. Put **Edit** and **Remove** in the actions column and **Add Activity** below the table. Keep all four columns available with horizontal scrolling on narrow screens.
+- Save new activities to local state using their generated IDs and remove rows from that local state. **Save Activity** updates the same row by ID. **Cancel** discards changes made in the editor. Preserve previously saved values for fields hidden by a type change so they are available if the user switches back. Export the localized type and the details that apply to that type.
 - Show day goals and the browser PDF export once the draft contains an activity. Retain goals in local state if all activities are removed, and show them again when an activity is added.
+
+| Activity type | Fields in the sandbox |
+| --- | --- |
+| **Educational** (`educational`) | The common fields and optional objectives, introduction, description, closure or debrief, and materials. Store materials as an array with one item per nonblank line. |
+| **Itinerary** (`itinerary`) | The common fields only. Require a nonblank responsible person for this type. |
+| **Group Activity** (`group`) | The educational fields and a multiple-choice list of participating branches. Store selected identifiers in `branches` and show the names Lobatos y Lobeznas, Scouts, Caminantes and Rovers. |
 
 ## State, styling and verification
 

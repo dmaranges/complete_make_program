@@ -59,7 +59,18 @@ const SandboxPage = ({ language, labels }) => {
 
   const activityColumns = [
     { key: "startTime", label: labels.fields.startTime },
-    { key: "title", label: labels.fields.title },
+    {
+      key: "title",
+      label: labels.fields.title,
+      render: (title, activity) => (
+        <div>
+          <span className="font-medium">{title}</span>
+          <span className="block text-xs text-slate-600">
+            {labels.activityTypes[activity.type ?? "educational"]}
+          </span>
+        </div>
+      ),
+    },
     {
       key: "responsible",
       label: labels.fields.responsible,
