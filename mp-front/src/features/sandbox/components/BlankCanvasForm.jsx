@@ -96,8 +96,8 @@ const BlankCanvasForm = ({ activity, labels, onSave, onCancel }) => {
             type="text"
             name="responsible"
             defaultValue={activity?.responsible}
-            required={isItinerary}
-            pattern={isItinerary ? nonblankPattern : undefined}
+            required
+            pattern={nonblankPattern}
             className={inputClasses}
           />
         </label>

@@ -11,6 +11,9 @@ const SandboxPage = ({ language, labels }) => {
   const activityForm = useRef(null);
   const editButton = useRef(null);
   const hasActivities = activities.length > 0;
+  const activitiesByStartTime = [...activities].sort((first, second) =>
+    first.startTime.localeCompare(second.startTime)
+  );
   const editingActivity = activities.find((activity) => activity.id === editingId);
 
   const handleAddActivity = (activity) => {
@@ -111,7 +114,7 @@ const SandboxPage = ({ language, labels }) => {
         {hasActivities && (
           <Table
             columns={activityColumns}
-            data={activities}
+            data={activitiesByStartTime}
             className="rounded-md border border-slate-200"
           />
         )}
@@ -178,7 +181,7 @@ const SandboxPage = ({ language, labels }) => {
               {labels.export}
             </h2>
             <ExportPDFButton
-              activities={activities}
+              activities={activitiesByStartTime}
               goals={goals}
               language={language}
               label={labels.exportPdf}
