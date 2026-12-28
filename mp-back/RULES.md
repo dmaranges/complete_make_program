@@ -2,7 +2,7 @@
 
 The API serves Make Program. This file owns the HTTP contract, authorization rules and persistence schemas. See the [frontend specification](../mp-front/RULES.md) for navigation and the [project rules](../RULES.md) for the shared baseline.
 
-The README describes the current prototype's architecture and runnable commands alongside the planned base. [Backend README](Readme.md)
+The README describes the backend configuration, bootstrap commands and API workflow. [Backend README](Readme.md)
 
 ## Application and local setup
 
@@ -45,6 +45,10 @@ Use JSON for request and response bodies. Success responses contain the resource
 | --- | --- | --- |
 | `POST /auth/google` | `{ credential }` | `200` with `{ token, user }`. Public Google sign-in for all roles. |
 | `GET /api/v1/users/me` | Bearer token | `200` with the current `SessionUser` after Google sign-in, including for accounts without an active assignment. |
+| `GET /api/v1/users/me/branches` | Bearer token | `200` with branch identifiers and names within the caller's assigned scope. |
+| `GET /api/v1/users` | Bearer token | `200` with the active branch member profiles of the requesting group leader's group. |
+| `GET /api/v1/admin/groups` | Bearer token | `200` with the registered groups for an administrator. |
+| `POST /api/v1/admin/groups` | `{ scoutGroupNumber, name, officialEmail, branches }` | `201` with the group and its registered branches for an administrator. |
 | `POST /api/v1/admin/group-leaders` | `{ scoutGroupNumber, email }` or `{ scoutGroupNumber, userId }` | `201` with the direct group-leader designation. Requires an administrator. |
 | `POST /api/v1/invitations` | `{ role, branchId, email }` or `{ role, branchId, userId }` | `201` with the pending invitation for the selected branch. Requires a group leader of the branch's group and a target role of `EDUCATOR` or `PROTAGONIST`. |
 | `GET /api/v1/users/me/invitations` | Bearer token | `200` with invitations addressed to the authenticated Google profile. |

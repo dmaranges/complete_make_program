@@ -1,41 +1,60 @@
+import cors from "cors";
 import express from "express";
-import bookRoutes from "./routes/bookRoutes.js";
-import cycleRoutes from "./routes/cycleRoutes.js";
-import helmet from "helmet";
 import rateLimit from "express-rate-limit";
-import hpp from "hpp";
+import helmet from "helmet";
+import { HttpError } from "./middlewares/generalValidation.js";
+import { requireAuth } from "./middlewares/requireAuth.js";
+import { createAuthRouter } from "./routes/auth.routes.js";
+import { createCyclesRouter } from "./routes/cycles.routes.js";
+import { createSchedulesRouter } from "./routes/schedules.routes.js";
+import { createUsersRouter } from "./routes/users.routes.js";
 
-const app = express();
+const handleError = (error, req, res, next) => {
+  if (res.headersSent) {
+    return next(error);
+  }
+  if (error instanceof HttpError) {
+    return res.status(error.status).json({ code: error.code, message: error.message });
+  }
+  if (error.type === "entity.parse.failed") {
+    return res.status(400).json({ code: "INVALID_JSON", message: "The request must contain valid JSON." });
+  }
+  if (error.type === "entity.too.large") {
+    return res.status(413).json({ code: "PAYLOAD_TOO_LARGE", message: "The request body is too large." });
+  }
+  console.error("Unhandled API error:", error.code ?? error.name);
+  return res.status(500).json({ code: "INTERNAL_ERROR", message: "An unexpected error occurred." });
+};
 
-// app.disable("x-powered-by");
-// Un middleware que configura cabeceras HTTP de seguridad (oculta que usas Express, evita clickjacking, etc.).
-app.use(helmet());
-const limiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 100 });
-// Para evitar que un bot te haga 10,000 peticiones por segundo.
-app.use(limiter);
+/**
+ * Composes the API without opening a listener.
+ * @param {object} config - Runtime configuration and database connections.
+ * @returns {import("express").Express}
+ */
+export const createApp = (config) => {
+  const app = express();
+  app.disable("x-powered-by");
+  app.use(helmet());
+  app.use(cors({ origin: config.corsOrigins }));
+  app.use(rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 100,
+    standardHeaders: "draft-8",
+    legacyHeaders: false,
+    message: { code: "RATE_LIMITED", message: "Too many requests. Try again later." },
+  }));
+  app.use(express.json({ limit: "256kb" }));
 
-app.use(express.json()); // Middleware para entender JSON application/json
-// Se usa cuando el cliente envía datos desde un formulario HTML común (<form>). Los datos llegan en formato nombre=Leo&edad=25.
-app.use(express.urlencoded({ extended: true, limit: "100kb" })); // application/x-www-form-urlencoded
-// Si necesitas recibir un string puro, sin formato JSON.
-app.use(express.text()); // text/plain
-// Útil si estás recibiendo archivos directamente como un chorro de bytes (por ejemplo, una imagen o un PDF sin usar multipart).
-app.use(express.raw({ type: "application/octet-stream", limit: "2mb" })); // application/octet-stream
+  app.use("/auth", createAuthRouter(config));
 
-// Evita que te envíen parámetros duplicados que puedan confundir a tu lógica (ej: ?user=admin&user=guest).
-// El middleware HPP debe ir después de los body-parsers
-app.use(hpp());
+  const api = express.Router();
+  api.use(requireAuth(config));
+  api.use(createUsersRouter(config.pool));
+  api.use(createCyclesRouter(config));
+  api.use(createSchedulesRouter(config));
+  app.use("/api/v1", api);
 
-// Rutas
-app.use("/cycles", cycleRoutes);
-app.use("/forum", bookRoutes);
-app.use("/schedules", bookRoutes);
-app.use("/users", bookRoutes);
-
-// Middleware de manejo de errores global
-app.use((err, req, res, next) => {
-  console.error(err.stack);
-  res.status(500).send("Something broke!");
-});
-
-export default app;
+  app.use((req, res) => res.status(404).json({ code: "NOT_FOUND", message: "The route does not exist." }));
+  app.use(handleError);
+  return app;
+};

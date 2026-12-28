@@ -25,7 +25,7 @@ The project is split into two packages. Each package owns its specification.
 | Write permissions, cycle ownership and cross-group checks were underspecified. | The role matrix defines application, group and branch scopes and grants cycle, program, activity and feedback operations independently. |
 | SQL engine, runtime configuration, seed data and a runnable test workflow were unspecified. | The base uses PostgreSQL and MongoDB, documents the intended environment and initial scripts, and identifies the fixture data needed for the private flow. |
 
-Implement Google identity, profile storage and the scoped permissions in the backend before integrating access controls in the frontend. Resolve the remaining product decisions in the package specifications before implementing the affected behavior.
+The backend implements Google identity, profile storage, invitations and scoped permissions. Connect the frontend to that contract in the next implementation stage. Apply the remaining product decisions recorded in the package specifications when extending those operations.
 
 ## Specification maintenance
 
@@ -45,3 +45,4 @@ When a change affects local setup, available commands or architecture, update th
 - Required a responsible person when creating or editing any sandbox activity type. [Sandbox activity grid](mp-front/RULES.md#public-sandbox-activity-grid)
 - Added an activity date and emphasis above the sandbox grid, and placed day goals after the timetable in the PDF. [Sandbox activity grid](mp-front/RULES.md#public-sandbox-activity-grid)
 - Defined Google-only sign-in, one active role per account, scoped planning permissions, in-app invitation acceptance, direct leader designations and group leader feedback. [Backend roles](mp-back/RULES.md#identity-and-permissions) · [Frontend profile and invitations](mp-front/RULES.md#profile-invitations-and-role-management)
+- Implemented the backend access contract for Google sign-in, in-app invitations, role assignments and scoped planning. [Backend HTTP contract](mp-back/RULES.md#http-contract)

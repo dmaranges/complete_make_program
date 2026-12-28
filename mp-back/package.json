@@ -5,20 +5,30 @@
   "license": "ISC",
   "author": "Diego Maranges",
   "type": "module",
-  "main": "index.js",
+  "main": "src/app.js",
   "scripts": {
-    "start": "node src/server.js",
-    "dev": "node --watch src/server.js"
+    "start": "node --env-file-if-exists=.env src/server.js",
+    "dev": "node --watch --env-file-if-exists=.env src/server.js",
+    "db:migrate": "node --env-file-if-exists=.env src/server.js migrate",
+    "db:admin": "node --env-file-if-exists=.env src/server.js admin",
+    "db:seed": "node --env-file-if-exists=.env src/server.js seed",
+    "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js --runInBand"
   },
   "devDependencies": {
     "eslint": "^8.57.1",
-    "standard": "^17.1.2"
+    "jest": "^30.2.0",
+    "standard": "^17.1.2",
+    "supertest": "^7.1.4"
   },
   "dependencies": {
+    "cors": "^2.8.5",
     "express": "^5.2.1",
     "express-rate-limit": "^8.5.1",
+    "google-auth-library": "^10.0.0",
     "helmet": "^8.1.0",
-    "hpp": "^0.2.3",
-    "jsonwebtoken": "^9.0.3"
+    "jsonwebtoken": "^9.0.3",
+    "mongodb": "^7.0.0",
+    "pg": "^8.16.3",
+    "zod": "^4.0.0"
   }
 }

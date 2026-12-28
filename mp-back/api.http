@@ -1,26 +1,131 @@
-###GET cycles
-GET http://localhost:3000/cycles
+@base = http://localhost:3000
+@googleCredential = replace-with-google-id-token
+@accessToken = replace-with-application-token
+@groupNumber = 901
+@branchId = replace-with-branch-uuid
+@cycleId = replace-with-cycle-object-id
+@scheduleId = replace-with-program-object-id
+@invitationId = replace-with-invitation-uuid
+@educatorId = replace-with-educator-profile-uuid
+
+### Sign in with Google
+POST {{base}}/auth/google
 Content-Type: application/json
 
 {
-    "group_id": 1,
-    "tree": "manada"
+  "credential": "{{googleCredential}}"
 }
 
-###GET cycle
-GET http://localhost:3000/cycles/2
+### Read the signed-in profile
+GET {{base}}/api/v1/users/me
+Authorization: Bearer {{accessToken}}
+
+### Register a group as an administrator
+POST {{base}}/api/v1/admin/groups
+Authorization: Bearer {{accessToken}}
 Content-Type: application/json
 
 {
-    "id": 1
+  "scoutGroupNumber": 903,
+  "name": "Example Scout Group",
+  "officialEmail": "contact@example.test",
+  "branches": ["Lobatos y Lobeznas", "Scouts", "Caminantes", "Rovers"]
 }
 
-###POST new cycle
-POST http://localhost:3000/cycles
+### Designate a group leader as an administrator
+POST {{base}}/api/v1/admin/group-leaders
+Authorization: Bearer {{accessToken}}
 Content-Type: application/json
 
 {
-    "group_id": 1,
-    "tree": "manada",
-    "datos": "algo"
+  "scoutGroupNumber": {{groupNumber}},
+  "email": "group-leader@example.test"
+}
+
+### List branches in the current scope
+GET {{base}}/api/v1/users/me/branches
+Authorization: Bearer {{accessToken}}
+
+### Invite an educator as a group leader
+POST {{base}}/api/v1/invitations
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "role": "EDUCATOR",
+  "branchId": "{{branchId}}",
+  "email": "educator@example.test"
+}
+
+### List invitations as the signed-in recipient
+GET {{base}}/api/v1/users/me/invitations
+Authorization: Bearer {{accessToken}}
+
+### Accept an invitation as the signed-in recipient
+POST {{base}}/api/v1/users/me/invitations/{{invitationId}}/accept
+Authorization: Bearer {{accessToken}}
+
+### List branch members as a group leader
+GET {{base}}/api/v1/users
+Authorization: Bearer {{accessToken}}
+
+### Promote a branch educator as a group leader
+POST {{base}}/api/v1/users/{{educatorId}}/branch-leader
+Authorization: Bearer {{accessToken}}
+
+### List cycles in the current scope
+GET {{base}}/api/v1/cycles
+Authorization: Bearer {{accessToken}}
+
+### Create a cycle as a branch leader
+POST {{base}}/api/v1/cycles
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "branchId": "{{branchId}}",
+  "cycleName": "Example cycle",
+  "startDate": "2027-01-01",
+  "endDate": "2027-03-31"
+}
+
+### Create a program as a branch leader
+POST {{base}}/api/v1/schedules
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "cycleId": "{{cycleId}}",
+  "date": "2027-01-16",
+  "emphasis": "Teamwork",
+  "dayGoals": ["Practice teamwork"]
+}
+
+### Save a program as a branch leader or branch educator
+PUT {{base}}/api/v1/schedules/{{scheduleId}}
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "date": "2027-01-16",
+  "emphasis": "Teamwork",
+  "dayGoals": ["Practice teamwork"],
+  "activities": [
+    {
+      "id": "opening",
+      "startTime": "09:00",
+      "endTime": "09:15",
+      "title": "Opening",
+      "responsible": "Educator"
+    }
+  ]
+}
+
+### Post feedback as a group leader
+POST {{base}}/api/v1/schedules/{{scheduleId}}/activities/opening/comments
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "body": "Start by sharing the activity objective."
 }
