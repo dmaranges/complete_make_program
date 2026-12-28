@@ -42,7 +42,7 @@ const renderEducationalDetails = (activity, { fields, print }) => `
     ${renderDetail(print.summary, activity.summary)}
 `;
 
-const renderActivityDetail = (activity, labels) => {
+const renderActivityDetail = (activity, labels, includeActivityType) => {
   const { fields, print, activityTypes } = labels;
   const type = resolveActivityType(activity.type);
   const { hasEducationalDetails, hasParticipatingBranches } = activityTypeRules[type];
@@ -53,7 +53,7 @@ const renderActivityDetail = (activity, labels) => {
   return `
     <div class="activity-detail">
       <h3>${escapeHtml(activity.title || print.untitled)}</h3>
-      ${renderDetail(fields.type, activityTypes[type])}
+      ${includeActivityType ? renderDetail(fields.type, activityTypes[type]) : ""}
       ${renderDetail(fields.startTime, activity.startTime)}
       ${renderDetail(print.endTime, activity.endTime)}
       ${hasEducationalDetails ? renderEducationalDetails(activity, labels) : ""}
@@ -99,18 +99,12 @@ const renderGoals = (dayGoals, label) =>
     ? `<h2>${label}</h2><ul>${dayGoals.map((goal) => `<li>${escapeHtml(goal)}</li>`).join("")}</ul>`
     : "";
 
-const renderActivityDetails = (activities, labels) =>
+const renderActivityDetails = (activities, labels, includeActivityType) =>
   activities.length > 0
-    ? `<h2>${labels.print.details}</h2>${activities.map((activity) => renderActivityDetail(activity, labels)).join("")}`
+    ? `<h2>${labels.print.details}</h2>${activities.map((activity) => renderActivityDetail(activity, labels, includeActivityType)).join("")}`
     : "";
 
-export const exportPDFSchedule = (schedule, language = "en") => {
-  const { date, emphasis, dayGoals = [], activities = [] } = schedule;
-  const locale = language === "es" ? "es" : "en";
-  const labels = translations[locale].sandbox;
-  const activityDate = date
-    ? new Date(date).toLocaleDateString(locale, { timeZone: "UTC" })
-    : "";
+const printDocument = (title, locale, content) => {
   const printWindow = window.open("", "", "width=800,height=600");
 
   if (!printWindow) {
@@ -122,7 +116,7 @@ export const exportPDFSchedule = (schedule, language = "en") => {
     <html lang="${locale}">
       <head>
         <meta charset="UTF-8">
-        <title>${labels.print.title}</title>
+        <title>${title}</title>
         <style>
           body { font-family: Arial, sans-serif; margin: 20px; line-height: 1.6; color: #333; }
           h1 { color: #1e40af; border-bottom: 3px solid #1e40af; padding-bottom: 10px; }
@@ -137,13 +131,7 @@ export const exportPDFSchedule = (schedule, language = "en") => {
         </style>
       </head>
       <body>
-        <h1>${labels.print.heading}</h1>
-        <p>${labels.print.date} ${new Date().toLocaleDateString(locale)}</p>
-        ${renderDetail(labels.activityDate, activityDate)}
-        ${renderDetail(labels.emphasis, emphasis)}
-        ${renderTimetable(activities, labels)}
-        ${renderGoals(dayGoals, labels.goals)}
-        ${renderActivityDetails(activities, labels)}
+        ${content}
       </body>
     </html>
   `;
@@ -151,4 +139,40 @@ export const exportPDFSchedule = (schedule, language = "en") => {
   printWindow.document.write(htmlContent);
   printWindow.document.close();
   printWindow.print();
+};
+
+const formatCalendarDay = (date, locale) =>
+  date ? new Date(date).toLocaleDateString(locale, { timeZone: "UTC" }) : "";
+
+export const exportPDFSchedule = (schedule, language = "en", { includeActivityType = true } = {}) => {
+  const { date, emphasis, dayGoals = [], activities = [] } = schedule;
+  const locale = language === "es" ? "es" : "en";
+  const labels = translations[locale].sandbox;
+  printDocument(labels.print.title, locale, `
+    <h1>${labels.print.heading}</h1>
+    <p>${labels.print.date} ${new Date().toLocaleDateString(locale)}</p>
+    ${renderDetail(labels.activityDate, formatCalendarDay(date, locale))}
+    ${renderDetail(labels.emphasis, emphasis)}
+    ${renderTimetable(activities, labels)}
+    ${renderGoals(dayGoals, labels.goals)}
+    ${renderActivityDetails(activities, labels, includeActivityType)}
+  `);
+};
+
+export const exportPDFProgramList = (programs, cycleName, language = "en") => {
+  const locale = language === "es" ? "es" : "en";
+  const labels = translations[locale].private;
+  printDocument(labels.programs, locale, `
+    <h1>${labels.programs}</h1>
+    ${cycleName ? `<p>${escapeHtml(cycleName)}</p>` : ""}
+    <table>
+      <thead><tr><th scope="col">${labels.activityDate}</th><th scope="col">${labels.activityCount}</th></tr></thead>
+      <tbody>
+        ${programs.map((program) => `<tr>
+          <td>${escapeHtml(formatCalendarDay(program.date, locale))}</td>
+          <td>${escapeHtml(program.activityCount)}</td>
+        </tr>`).join("")}
+      </tbody>
+    </table>
+  `);
 };

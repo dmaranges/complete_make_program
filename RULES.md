@@ -19,13 +19,13 @@ The project is split into two packages. Each package owns its specification.
 
 | Finding in the original rules or current implementation | Resolution in the specifications |
 | --- | --- |
-| The route guard listed `/schedule` as private even though the sandbox and navbar made it public. | `/schedule` is public for every session state. Planning routes require approval and group access. |
+| The route guard listed `/schedule` as private even though the sandbox and navbar made it public. | `/schedule` is public for every session state. Planning routes require a Google session and an active planning assignment. |
 | The approval flow used inconsistent states and tied group access to the user profile. | The specification separates the Google profile from scoped role assignments. Group leader invitations grant access after acceptance by the invited account. |
 | Route prefixes, dev ports and wire shapes differed between the rules and the applications. | The backend specification owns the full HTTP paths and payloads. Both specs use the same dev origins. Cycle and schedule IDs have a single HTTP representation, and the editor uses `dayGoals` and the defined `Activity` fields. |
 | Write permissions, cycle ownership and cross-group checks were underspecified. | The role matrix defines application, group and branch scopes and grants cycle, program, activity and feedback operations independently. |
 | SQL engine, runtime configuration, seed data and a runnable test workflow were unspecified. | The base uses PostgreSQL and MongoDB, documents the intended environment and initial scripts, and identifies the fixture data needed for the private flow. |
 
-The backend implements Google identity, profile storage, invitations and scoped permissions. Connect the frontend to that contract in the next implementation stage. Apply the remaining product decisions recorded in the package specifications when extending those operations.
+The frontend uses the backend contract for Google sign-in, profile management, invitations and group- and branch-scoped planning. Apply the remaining product decisions recorded in the package specifications when extending those operations.
 
 ## Specification maintenance
 
@@ -46,3 +46,4 @@ When a change affects local setup, available commands or architecture, update th
 - Added an activity date and emphasis above the sandbox grid, and placed day goals after the timetable in the PDF. [Sandbox activity grid](mp-front/RULES.md#public-sandbox-activity-grid)
 - Defined Google-only sign-in, one active role per account, scoped planning permissions, in-app invitation acceptance, direct leader designations and group leader feedback. [Backend roles](mp-back/RULES.md#identity-and-permissions) · [Frontend profile and invitations](mp-front/RULES.md#profile-invitations-and-role-management)
 - Implemented the backend access contract for Google sign-in, in-app invitations, role assignments and scoped planning. [Backend HTTP contract](mp-back/RULES.md#http-contract)
+- Connected frontend Google sign-in, Profile, invitations, and planning actions to the scoped API contract. [Frontend session and navigation](mp-front/RULES.md#session-and-navigation) · [Frontend profile and invitation management](mp-front/RULES.md#profile-invitations-and-role-management)

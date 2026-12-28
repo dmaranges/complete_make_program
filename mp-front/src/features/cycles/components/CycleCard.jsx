@@ -1,39 +1,33 @@
-import { useNavigate } from "react-router-dom";
+import { useActionState } from "react";
+import { Link } from "react-router-dom";
+import Button, { SubmitButton } from "../../../components/Button";
 
-const CycleCard = ({ cycle }) => {
-  const navigate = useNavigate();
-
-  const handleViewSchedules = () => {
-    navigate(`/cycles/${cycle.id}/schedules`);
-  };
+const CycleCard = ({ cycle, canManage, labels, onEdit, onDelete }) => {
+  const [, remove, pending] = useActionState(async () => {
+    if (window.confirm(labels.confirmDeleteCycle)) await onDelete(cycle.id);
+    return null;
+  }, null);
 
   return (
-    <div className="bg-white p-6 rounded-lg shadow-md border border-slate-200 hover:shadow-lg transition">
-      <h3 className="text-xl font-semibold text-slate-900 mb-2">
-        {cycle.cycleName}
-      </h3>
-      <p className="text-slate-600 mb-2">{cycle.branchName}</p>
-      <p className="text-sm text-slate-500 mb-4">
-        {cycle.startDate} to {cycle.endDate}
+    <article className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 md:p-5">
+      <h2 className="text-lg font-semibold wrap-anywhere text-slate-900">{cycle.cycleName}</h2>
+      <p className="text-slate-600">{cycle.branchName}</p>
+      <p className="text-sm text-slate-600">{cycle.startDate} – {cycle.endDate}</p>
+      <p className="self-start rounded-full bg-green-100 px-3 py-1 text-sm text-green-800">
+        {cycle.status === "ACTIVE" ? labels.active : cycle.status}
       </p>
-      <div className="flex justify-between items-center">
-        <span
-          className={`px-3 py-1 rounded-full text-xs font-medium ${
-            cycle.status === "ACTIVE"
-              ? "bg-green-100 text-green-800"
-              : "bg-gray-100 text-gray-800"
-          }`}
-        >
-          {cycle.status}
-        </span>
-        <button
-          onClick={handleViewSchedules}
-          className="px-4 py-2 bg-blue-600 text-white text-sm rounded-md hover:bg-blue-700 transition"
-        >
-          View Schedules
-        </button>
+      <div className="mt-auto flex flex-wrap items-center gap-2">
+        <Link className="inline-flex min-h-11 items-center rounded-md px-2 font-medium text-blue-700 underline focus-visible:outline-2" to={"/cycles/" + cycle.id + "/schedules"}>
+          {labels.viewSchedules}
+        </Link>
+        {canManage && (
+          <form action={remove} className="flex flex-wrap gap-2">
+            <Button variant="secondary" disabled={pending} onClick={() => onEdit(cycle)}>{labels.editCycle}</Button>
+            <SubmitButton variant="danger">{labels.deleteCycle}</SubmitButton>
+          </form>
+        )}
       </div>
-    </div>
+    </article>
   );
 };
 

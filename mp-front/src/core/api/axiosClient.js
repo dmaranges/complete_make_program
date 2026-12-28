@@ -1,48 +1,40 @@
 import axios from "axios";
 
-const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000/api/v1";
+const API_URL = import.meta.env.VITE_API_URL || "http://localhost:3000/api/v1";
+const googleAuthUrl = new URL("/auth/google", new URL(API_URL, window.location.origin));
 
-const axiosClient = axios.create({
-  baseURL: API_URL,
-  headers: {
-    "Content-Type": "application/json",
-  },
-});
+let session = null;
 
-// Request Interceptor: Inject JWT token
+export const setApiSession = (nextSession) => {
+  session = nextSession;
+};
+
+const axiosClient = axios.create({ baseURL: API_URL });
+
 axiosClient.interceptors.request.use(
   (config) => {
-    const token = localStorage.getItem("token");
-    if (token) {
-      config.headers.Authorization = `Bearer ${token}`;
-    }
+    if (session) config.headers.set("Authorization", "Bearer " + session.token);
     return config;
   },
-  (error) => {
-    return Promise.reject(error);
-  },
+  undefined,
+  { synchronous: true },
 );
 
-// Response Interceptor: Handle errors
-axiosClient.interceptors.response.use(
-  (response) => response,
-  (error) => {
-    if (error.response?.status === 401) {
-      // Redirect to login on unauthorized
-      localStorage.removeItem("token");
-      window.location.href = "/login";
-    }
-    return Promise.reject(error);
-  },
-);
-
-export const getApiData = async (path, onError) => {
-  try {
-    const { data } = await axiosClient.get(path);
-    return data;
-  } catch (error) {
-    return onError(error.response?.data || error.message);
+axiosClient.interceptors.response.use(undefined, (error) => {
+  const authorization = error.config?.headers?.get("Authorization");
+  if (error.response?.status === 401 && session && authorization === "Bearer " + session.token) {
+    session.onUnauthorized();
   }
+  return Promise.reject(error);
+});
+
+export const exchangeGoogleCredential = async (credential) => {
+  const { data } = await axios.post(googleAuthUrl.href, { credential });
+  return data;
 };
+
+export const apiStatus = (error) => error.response?.status ?? 0;
+
+export const apiErrorText = (status, labels) => labels.errors[status] ?? labels.errors.default;
 
 export default axiosClient;

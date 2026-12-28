@@ -1,47 +1,56 @@
 import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
-import { getApiData } from "../../core/api/axiosClient";
+import axiosClient, { apiStatus } from "../../core/api/axiosClient";
+import { resetPrivateData } from "../auth/authSlice";
 
 export const fetchCycles = createAsyncThunk(
   "cycles/fetchCycles",
-  (_, { rejectWithValue }) => getApiData("/cycles", rejectWithValue),
+  async (_, { signal, rejectWithValue }) => {
+    try {
+      const { data } = await axiosClient.get("/cycles", { signal });
+      return data;
+    } catch (error) {
+      return rejectWithValue(apiStatus(error));
+    }
+  },
+  {
+    condition: (scope, { getState }) =>
+      !["pending", "ready"].includes(getState().cycles.byScope[scope]?.status),
+  },
 );
-
-const initialState = {
-  items: [],
-  loading: false,
-  error: null,
-};
 
 const cycleSlice = createSlice({
   name: "cycles",
-  initialState,
+  initialState: { revision: 0, byScope: {} },
   reducers: {
-    setCycles: (state, action) => {
-      state.items = action.payload;
+    saveCycle: (state, { payload: { scope, revision, cycle } }) => {
+      const entry = state.byScope[scope];
+      if (state.revision !== revision || entry?.status !== "ready") return;
+      const position = entry.items.findIndex((item) => item.id === cycle.id);
+      if (position < 0) entry.items.push(cycle);
+      else entry.items[position] = cycle;
     },
-    addCycle: (state, action) => {
-      state.items.push(action.payload);
-    },
-    removeCycle: (state, action) => {
-      state.items = state.items.filter((c) => c.id !== action.payload);
+    removeCycle: (state, { payload: { scope, revision, id } }) => {
+      const entry = state.byScope[scope];
+      if (state.revision !== revision || entry?.status !== "ready") return;
+      entry.items = entry.items.filter((item) => item.id !== id);
     },
   },
   extraReducers: (builder) => {
     builder
-      .addCase(fetchCycles.pending, (state) => {
-        state.loading = true;
-        state.error = null;
+      .addCase(resetPrivateData, (state) => ({ revision: state.revision + 1, byScope: {} }))
+      .addCase(fetchCycles.pending, (state, { meta }) => {
+        state.byScope[meta.arg] = { status: "pending", requestId: meta.requestId };
       })
-      .addCase(fetchCycles.fulfilled, (state, action) => {
-        state.loading = false;
-        state.items = action.payload;
+      .addCase(fetchCycles.fulfilled, (state, { meta, payload }) => {
+        if (state.byScope[meta.arg]?.requestId !== meta.requestId) return;
+        state.byScope[meta.arg] = { status: "ready", items: payload };
       })
-      .addCase(fetchCycles.rejected, (state, action) => {
-        state.loading = false;
-        state.error = action.payload;
+      .addCase(fetchCycles.rejected, (state, { meta, payload }) => {
+        if (state.byScope[meta.arg]?.requestId !== meta.requestId) return;
+        state.byScope[meta.arg] = { status: "error", error: payload ?? 0 };
       });
   },
 });
 
-export const { setCycles, addCycle, removeCycle } = cycleSlice.actions;
+export const { saveCycle, removeCycle } = cycleSlice.actions;
 export default cycleSlice.reducer;

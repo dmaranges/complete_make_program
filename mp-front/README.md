@@ -1,8 +1,8 @@
 # Make Program frontend
 
-React 19 application built with Vite, React Router 6, Redux Toolkit 2, Tailwind CSS 4 and Axios. The [frontend specification](RULES.md) defines navigation, session behavior and the schedule editor for the project base.
+React 19 application built with Vite, React Router 6, Redux Toolkit 2, Tailwind CSS 4 and Axios. The frontend owns session presentation, profile management and the program editor. [Frontend specification](RULES.md)
 
-## Run the current prototype
+## Local development
 
 Use Node 24 with npm. From `mp-front`, install the locked dependencies and start Vite.
 
@@ -11,28 +11,24 @@ npm ci
 npm run dev
 ```
 
-Open the URL printed by Vite and visit `/schedule` to build a draft, edit an activity's details and export the program through the browser's print dialog. Use the language button next to the account control to switch between English and Spanish. The sandbox works without the backend. The package also provides `npm run lint`, `npm run build` and `npm run preview`.
+At `http://localhost:5173/schedule`, you can create activities and export a draft without the backend. Use the language button next to the account control to switch between English and Spanish.
 
-The cycle and schedule screens currently make API reads. The checked-in [environment example](.env.example) and Axios fallback use `http://localhost:5000/api/v1`, while the checked-in backend starts at `http://localhost:3000` and serves prototype routes. The private flow requires the base API described in the [backend specification](../mp-back/RULES.md#http-contract).
+To use Google sign-in and the private screens, copy `.env.example` to `.env` in `mp-front`. Set `VITE_GOOGLE_CLIENT_ID` to the same Google OAuth web client ID as `GOOGLE_CLIENT_ID` in the backend. Add `http://localhost:5173` to the OAuth client's authorized JavaScript origins and to the backend's `CORS_ORIGINS`. Keep `VITE_API_URL=http://localhost:3000/api/v1` for the default backend port. Start Express with PostgreSQL and MongoDB and provision an initial administrator for role management. [Backend setup](../mp-back/Readme.md)
 
-## Architecture
+## Architecture and access
 
 | Area | Responsibility |
 | --- | --- |
-| [`src/main.jsx`](src/main.jsx) and [`src/App.jsx`](src/App.jsx) | The entry point mounts Redux and `AuthProvider`. `App.jsx` owns the browser router, global navbar and route guards. |
-| [`src/core`](src/core) | Shared Axios client, auth context and guards. The current context starts with a simulated session, and Axios reads its bearer token from browser storage. The base will use the in-memory context session as the source for both. |
-| [`src/core/i18n`](src/core/i18n) | English and Spanish labels bundled with the frontend. `App.jsx` holds the language preference and remembers it in browser storage. |
-| [`src/store`](src/store) and [`src/features`](src/features) | Configure Redux Toolkit and organize features by domain. Use `useAppDispatch` and `useAppSelector` to access shared API data. The existing `authSlice` is part of the prototype. In the base, Redux stores cycle and schedule data while `AuthContext` owns the active session. |
-| [`src/components`](src/components) and [`src/index.css`](src/index.css) | Shared UI, including `NavBar.jsx`, and the Tailwind CSS entry point. |
-| [`src/utils/pdfExporter.js`](src/utils/pdfExporter.js) | Browser print export used by the current sandbox. The base extends local PDF export to the schedule list and detail screens. |
+| `src/main.jsx`, `src/App.jsx` | Set up providers and the responsive navigation. The protected planning routes refresh the active scope before displaying private data. |
+| `src/core` | Holds the Google-backed session in memory, supplies the current bearer token to Axios, and guards private screens. A reload requires sign-in again. A `401` clears the session and private Redux data. A `403` appears on the affected screen. |
+| `src/features/auth` | Signs in through Google Identity Services. Profile displays the active role and branch, invitations addressed to the account, and administrative or group management actions when permitted. |
+| `src/features/cycles`, `src/features/schedules` | Use Redux for scoped API data. The editor saves the current local draft only on explicit submission. The API determines the read scope and checks each write. |
+| `src/core/i18n`, `src/utils/pdfExporter.js` | Bundle the English and Spanish labels and generate PDFs locally for the sandbox and private programs. |
 
-## Base navigation and data flow
+A signed-in account can accept invitations in **Profile**. Administrators can register scout groups and designate their leaders. Group leaders can invite educators and protagonists into branches in their group and directly promote an educator to branch leader. For the planning actions available to each role, see the permission matrix. [Backend roles](../mp-back/RULES.md#identity-and-permissions)
 
-- `/schedule` stays public and local for all session states. The base uses Google sign-in for all roles, with invitations and role management in **Profile**. The prototype login screen and guards exist. Google sign-in and role management still need integration. [Session and navigation](RULES.md#session-and-navigation)
-- `/cycles` and its schedule routes follow the user's single active role and its group or branch scope. The API returns separate capabilities for activity edits, program changes and feedback. [Session and navigation](RULES.md#session-and-navigation)
-- The editor currently synchronizes activity changes to Redux locally. The base will keep each active draft local while typing and submit authorized changes when the user selects Save. [Schedule detail and editor](RULES.md#schedule-detail-and-editor)
-- The base uses Vite at `http://localhost:5173`, `VITE_API_URL=http://localhost:3000/api/v1` and a public `VITE_GOOGLE_CLIENT_ID` matching the backend. Send Google sign-in to `POST /auth/google` at the API origin. [Application and local setup](RULES.md#application-and-local-setup)
+## Verification commands
 
-## Verification
-
-For the prototype, use lint and build and exercise `/schedule` in the browser. Check the translation catalog with `node --test src/core/i18n/translations.test.js`. The package has no `npm test` script yet. The base will use Vitest and React Testing Library for route guards, invitation acceptance, schedule editing and the local sandbox. [Frontend verification requirements](RULES.md#state-styling-and-verification)
+- `npm run lint` checks the frontend source.
+- `npm run build` creates the production bundle. `npm run preview` serves it locally.
+- `npm test` runs the translation and sandbox unit checks and the Vitest interaction tests for Profile and program detail.

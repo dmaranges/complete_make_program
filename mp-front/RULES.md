@@ -2,7 +2,7 @@
 
 This file owns navigation, UI behavior and frontend state boundaries. Use the [backend specification](../mp-back/RULES.md) for API routes, fields, permissions and error responses and the [project rules](../RULES.md) for the shared baseline.
 
-The README describes the current prototype's architecture and runnable commands alongside the planned base. [Frontend README](README.md)
+The README describes the integration and local development commands. [Frontend README](README.md)
 
 ## Application and local setup
 
@@ -17,18 +17,19 @@ Use `AuthContext` for the active session, including the token and `SessionUser`.
 | Route | Access and behavior |
 | --- | --- |
 | `/` | Guests go to `/login`. Signed-in users enter their account area or planning according to the permissions confirmed by the API. |
-| `/login` | Use `GoogleLoginButton` for all five roles, including administrators. Send the credential to the backend, store `{ token, user }` and load the access and invitation state returned for the account. |
+| `/login` | Render the official Google Identity Services button for every account. Exchange the Google credential with the API and keep the returned `{ token, user }` in memory. Send the signed-in account to Profile or return it to the requested planning page when its assignment allows planning. |
+| `/profile` | Show the signed-in Google profile, active assignment, addressed invitations, and role-management actions available to the account. |
 | `/cycles` | Group leaders see cycles across the branches of their group. Branch leaders, educators and protagonists see cycles of their assigned branch. Each card shows the cycle name, branch, date range and status and links to its programs. |
 | `/cycles/:cycleId/schedules` | Show the program summaries in the selected cycle when they are within the user's authorized scope. The cards show the date and activity count and link to the program detail. The export action generates a PDF of the displayed summaries. |
 | `/cycles/:cycleId/schedules/:scheduleId` | View goals and activities when the API grants read access. Verify `ScheduleDetail.cycleId` matches the route. Show editing, removal and feedback controls according to the resource capabilities. Export the program locally. |
 | `/schedule` | Public sandbox for all session states. Start with **Add Activity**, then manage and export the local draft in the browser. Opening and using this route makes no backend request or API-backed Redux dispatch. |
 | `/members` | Placeholder for the protagonist member summary. It displays a local availability message until the member feature is developed. |
 
-Private guards route guests to `/login`. A successful Google sign-in allows users to access their profile and invitations. Planning requires an active assignment with the appropriate group and branch scope. Show distinct loading, empty and error states, including `403` and `404`. Use server-provided permissions for controls and route guards. The API authorizes every operation.
+Private guards route guests to `/login`. A successful Google sign-in allows users to access their profile and invitations. Refresh the active assignment when opening a private planning route and when the planning tab regains focus. Planning requires an active assignment with the appropriate group and branch scope. Show distinct loading, empty and error states, including `403` and `404`. Use server-provided permissions for controls and route guards. The API authorizes every operation.
 
 ## Profile, invitations and role management
 
-- From **Profile**, show the Google profile and the single active role and scope confirmed by the API. Give the administrator a control to designate a group leader directly for a specific Scout Group by email or by selecting an existing profile.
+- From **Profile**, show the Google profile and the single active role and scope confirmed by the API. Administrators can register scout groups and designate a group leader directly for a registered group by Google email or by entering the ID of an existing profile.
 - Give the group leader a control in **Profile** to invite educators or protagonists and manage their roles. Require the group leader to select a branch in their own group. Offer direct promotion to branch leader for existing educators of that branch.
 - Show invitations addressed to the user within **Profile** after Google sign-in, with the proposed role, group and branch. Offer explicit acceptance. Refresh the profile and available actions from the API after acceptance.
 - Accounts without an active assignment can use **Profile** and the public sandbox. Access for a new educator or protagonist comes through a group leader invitation. The authorized role manager changes assignments. The account displays the active assignment returned by the API after a direct designation or promotion.
@@ -40,14 +41,14 @@ Use `src/components/NavBar.jsx` on all screens. Keep the header visible at the t
 | Action | Destination and behavior |
 | --- | --- |
 | **New Activity** | Opens the local sandbox at `/schedule`, where the user can add an activity to a draft. |
-| **Program Cycles** | Opens `/cycles` through the existing route guards. |
+| **Program Cycles** | Opens `/cycles` through the route guards. Show the link to accounts with a planning assignment. |
 | **Member Summary** | Opens the protagonist member summary placeholder at `/members`. |
 | **Log In / Profile** | Guests open `/login`. Signed-in users can expand **Profile** to view their name and email, access invitations and scoped role management when available, and select **Sign Out**. |
 | **Language** | Switches between English and Spanish from the control next to **Log In / Profile** in every session state. |
 
 Keep **New Activity** available in every session state. Read session and assignment details from `AuthContext` and use the API capabilities to show private planning and role-management actions. Define access to the protagonist member summary as part of the member feature.
 
-Bundle the translations for navigation, sign-in, the sandbox and its PDF in `src/core/i18n/translations.js`. Switch languages without reloading, requesting a translation file or clearing the active draft. Default to English and remember the selection in browser storage when available.
+Bundle the translations for navigation, sign-in, Profile, private planning, and browser-generated PDFs in `src/core/i18n/translations.js`. Switch languages without reloading, requesting a translation file or clearing the active draft. Default to English and remember the selection in browser storage when available.
 
 ## Schedule detail and editor
 
@@ -89,6 +90,6 @@ Keep PDF generation in the browser for the sandbox, the schedule summary list an
 - Use functional components and explicit Tailwind utility classes. Use mobile-first layouts, visible focus styles and accessible labels for controls. Reuse the existing shared components when their behavior fits.
 - Use Vitest and React Testing Library for meaningful interactions. Verify that the sandbox remains public, the intended invitee can accept an invitation, profile controls follow the current role and scope, schedule cards open the right program and Save includes the latest draft. Cover role-specific actions, feedback, save success and failure, and the protagonist's read-only detail view. Exercise `npm run lint` and `npm run build` for frontend code changes.
 
-## Baseline and remaining product decisions
+## Integrated development
 
-Implement Google identity, profile storage, acceptance and role assignment in the backend first. Then connect Google sign-in, profile controls and permission-aware planning screens in the frontend. [Backend verification](../mp-back/RULES.md#verification)
+Use the same Google OAuth web client ID in both packages and authorize the Vite origin for Google and the API. Seed or provision the required roles to exercise the private flows. [Frontend setup](README.md#local-development) · [Backend verification](../mp-back/RULES.md#verification)

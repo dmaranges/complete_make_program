@@ -18,11 +18,11 @@ Whenever you add, change, move, or remove a specification, update the affected p
 
 | Priority | Finding | Proposed improvement |
 | --- | --- | --- |
-| 1 | `mp-back` starts from `src/server.js` and listens on port `3000` by default. `src/app.js` mounts `/cycles` and prototype routes. The client and `.env.example` point to `5000/api/v1`. | Coordinate changes to the port, URL, and route prefixes. Mount each router at its resource path and update `mp-back/api.http` and the environment examples in the same change. |
-| 2 | The `*.routes.js` routers, guards, and SQL and MongoDB models are placeholders. The cycle backend uses in-memory data, and `getAllCycles` and `getCycle` discard the results of `filter` and `find`. | Complete Google identity, role assignment, invitation acceptance, and group and branch isolation first. Verify the scope of list and detail responses and each write operation. |
-| 3 | `AuthContext` starts with a simulated session, `authSlice` also declares session state, and Axios reads the token from `localStorage`. Google sign-in still needs an API integration. | Centralize the client session in `AuthContext` and coordinate the navbar, guards, Axios, and Redux cleanup on sign-out. Show in-app invitations and authorized account management in Profile. |
-| 4 | Redux shares one loading state between the schedule list and detail views. Schedule lists lack a cycle key. The editor syncs activities to Redux after a debounce interval, and the detail page lacks HTTP save functionality. | Key queries by access scope and resource. Connect the explicit Save action after applying pending draft changes and checking resource capabilities. |
-| 5 | `mp-back` has test files without runnable cases. Both packages still need a `test` script. | Set up the tools specified in `RULES.md` as part of the first application change that needs those tests. Run frontend lint and build checks when editing frontend code. |
+| 1 | The frontend exchanges Google credentials at `/auth/google` and uses the `/api/v1` resources on port `3000` by default. | Keep environment examples and the HTTP contract aligned when changing an origin or route. |
+| 2 | PostgreSQL owns role assignments and invitations. MongoDB holds cycles and programs. | Verify group and branch scope for every new read and write operation. |
+| 3 | `AuthContext` holds the session in memory. Profile displays invitations and authorized account management. | Refresh active assignments before showing private planning data and clear the private cache when access changes. |
+| 4 | Redux keys private queries by scope and resource. The editor submits its local draft on explicit Save. | Keep server capabilities independent and preserve unsaved changes when a save fails. |
+| 5 | The packages document their verification commands and dependencies in their READMEs. | Follow the verification requested for the current task. |
 
 ## Backend · `mp-back`
 

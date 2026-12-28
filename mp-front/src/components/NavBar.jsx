@@ -1,6 +1,7 @@
 import { use } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import AuthContext from "../core/context/AuthContext";
+import { planningScope } from "../features/auth/authSlice";
 
 const mainLinks = [
   { to: "/schedule", labelKey: "newActivity" },
@@ -22,6 +23,7 @@ const NavBar = ({ language, labels, onLanguageChange }) => {
   const { user, logout } = use(AuthContext);
   const { key: locationKey } = useLocation();
   const navigate = useNavigate();
+  const visibleLinks = mainLinks.filter(({ to }) => to !== "/cycles" || planningScope(user));
 
   const handleLogout = () => {
     logout();
@@ -41,7 +43,7 @@ const NavBar = ({ language, labels, onLanguageChange }) => {
         Make Program
       </Link>
       <ul className="grid grid-cols-2 gap-1 md:flex md:flex-wrap md:justify-end md:gap-2">
-        {mainLinks.map(({ to, labelKey }) => (
+        {visibleLinks.map(({ to, labelKey }) => (
           <li key={to}>
             <NavLink to={to} className={linkClasses}>
               {labels[labelKey]}
@@ -70,6 +72,9 @@ const NavBar = ({ language, labels, onLanguageChange }) => {
                   <p className="text-sm font-semibold text-slate-900">{user.fullName}</p>
                   <p className="text-sm text-slate-600">{user.email}</p>
                 </div>
+                <NavLink to="/profile" className={controlClasses}>
+                  {labels.profile}
+                </NavLink>
                 <button
                   type="button"
                   onClick={handleLogout}

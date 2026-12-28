@@ -1,34 +1,68 @@
-import { createContext, useState } from "react";
+import { createContext, useCallback, useRef, useState } from "react";
+import axiosClient, { exchangeGoogleCredential, setApiSession } from "../api/axiosClient";
+import { useAppDispatch } from "../../store/hooks";
+import { assignmentKey, resetPrivateData } from "../../features/auth/authSlice";
 
-const AuthContext = createContext();
+const AuthContext = createContext(null);
 
+/**
+ * Owns the in-memory Google session and clears private caches on account or assignment changes.
+ * @param {object} props - Application content that can consume the session.
+ * @returns {import("react").ReactElement}
+ */
 export const AuthProvider = ({ children }) => {
-  // Mock user data for testing
-  const [user, setUser] = useState({
-    id: "user-123",
-    email: "educator@example.com",
-    fullName: "John Doe",
-    role: "EDUCATOR",
-    status: "APPROVED", // Can be: PENDING_APPROVAL, APPROVED
-    scoutGroupNumber: 42,
-    avatar: "https://api.example.com/avatars/user-123.jpg",
-  });
+  const dispatch = useAppDispatch();
+  const activeSession = useRef(null);
+  const [session, setSession] = useState(null);
 
-  const [token, setToken] = useState("mock-jwt-token-123");
+  const logout = useCallback(() => {
+    activeSession.current = null;
+    setApiSession(null);
+    dispatch(resetPrivateData());
+    setSession(null);
+    window.google?.accounts?.id?.disableAutoSelect?.();
+  }, [dispatch]);
 
-  const logout = () => {
-    setUser(null);
-    setToken(null);
-  };
+  const signIn = useCallback(async (credential) => {
+    const nextSession = await exchangeGoogleCredential(credential);
+    activeSession.current = nextSession;
+    setApiSession({ token: nextSession.token, onUnauthorized: logout });
+    dispatch(resetPrivateData());
+    setSession(nextSession);
+  }, [dispatch, logout]);
 
-  const updateUser = (updatedUser) => {
-    setUser({ ...user, ...updatedUser });
-  };
+  const applyProfile = useCallback((profile, expectedSession) => {
+    if (activeSession.current !== expectedSession) return false;
+    if (assignmentKey(expectedSession.user) !== assignmentKey(profile)) {
+      dispatch(resetPrivateData());
+    }
+    const updatedSession = { ...expectedSession, user: profile };
+    activeSession.current = updatedSession;
+    setSession(updatedSession);
+    return true;
+  }, [dispatch]);
+
+  const refreshProfile = useCallback(async (signal) => {
+    const current = activeSession.current;
+    const { data } = await axiosClient.get("/users/me", { signal });
+    return applyProfile(data, current);
+  }, [applyProfile]);
+
+  const acceptInvitation = useCallback(async (id) => {
+    const current = activeSession.current;
+    const { data } = await axiosClient.post("/users/me/invitations/" + id + "/accept");
+    return applyProfile(data, current);
+  }, [applyProfile]);
 
   return (
-    <AuthContext.Provider
-      value={{ user, token, setUser, setToken, logout, updateUser }}
-    >
+    <AuthContext.Provider value={{
+      user: session?.user ?? null,
+      token: session?.token ?? null,
+      signIn,
+      logout,
+      refreshProfile,
+      acceptInvitation,
+    }}>
       {children}
     </AuthContext.Provider>
   );

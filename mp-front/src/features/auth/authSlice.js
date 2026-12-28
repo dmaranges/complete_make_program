@@ -1,32 +1,15 @@
-import { createSlice } from "@reduxjs/toolkit";
+import { createAction } from "@reduxjs/toolkit";
 
-const initialState = {
-  user: null,
-  token: null,
-  onboardingData: null,
+export const resetPrivateData = createAction("auth/resetPrivateData");
+
+export const planningScope = (user) => {
+  if (!user?.scoutGroupNumber) return null;
+  if (user.role === "GROUP_LEADER") return user.scoutGroupNumber + ":group";
+  if (["BRANCH_LEADER", "EDUCATOR", "PROTAGONIST"].includes(user.role) && user.branchId) {
+    return user.scoutGroupNumber + ":" + user.branchId;
+  }
+  return null;
 };
 
-const authSlice = createSlice({
-  name: "auth",
-  initialState,
-  reducers: {
-    setUser: (state, action) => {
-      state.user = action.payload;
-    },
-    setToken: (state, action) => {
-      state.token = action.payload;
-    },
-    setOnboardingData: (state, action) => {
-      state.onboardingData = action.payload;
-    },
-    logout: (state) => {
-      state.user = null;
-      state.token = null;
-      state.onboardingData = null;
-    },
-  },
-});
-
-export const { setUser, setToken, setOnboardingData, logout } =
-  authSlice.actions;
-export default authSlice.reducer;
+export const assignmentKey = (user) =>
+  JSON.stringify([user?.id, user?.role, user?.scoutGroupNumber, user?.branchId]);

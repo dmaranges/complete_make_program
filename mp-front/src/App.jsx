@@ -1,13 +1,15 @@
 import { BrowserRouter as Router, Routes, Route, Navigate } from "react-router-dom";
-import { useState } from "react";
+import { use, useEffect, useState } from "react";
 import AuthGuard from "./core/guards/AuthGuard";
 import StatusGuard from "./core/guards/StatusGuard";
 import NavBar from "./components/NavBar";
+import AuthContext from "./core/context/AuthContext";
+import { planningScope } from "./features/auth/authSlice";
 import { translations } from "./core/i18n/translations";
 
 // Pages
 import LoginPage from "./features/auth/pages/LoginPage";
-import OnboardingPage from "./features/auth/pages/OnboardingPage";
+import ProfilePage from "./features/auth/pages/ProfilePage";
 import CyclesDashboardPage from "./features/cycles/pages/CyclesDashboardPage";
 import SchedulesListPage from "./features/schedules/pages/SchedulesListPage";
 import ScheduleDetailPage from "./features/schedules/pages/ScheduleDetailPage";
@@ -24,8 +26,13 @@ const getInitialLanguage = () => {
 };
 
 const App = () => {
+  const { user } = use(AuthContext);
   const [language, setLanguage] = useState(getInitialLanguage);
   const labels = translations[language];
+
+  useEffect(() => {
+    document.documentElement.lang = language;
+  }, [language]);
 
   const handleLanguageChange = () => {
     const nextLanguage = language === "en" ? "es" : "en";
@@ -58,31 +65,31 @@ const App = () => {
           path="/members"
           element={
             <main className="mx-auto w-full max-w-4xl px-4 py-8 text-left md:px-6">
-              <h1>Protagonist Member Summary</h1>
+              <h1 className="mb-3 text-2xl font-bold">{labels.navigation.members}</h1>
               <p className="text-slate-600 dark:text-slate-300">
-                The summary will be available when member management is enabled.
+                {labels.navigation.membersPending}
               </p>
             </main>
           }
         />
 
-        {/* Onboarding Route - Only for authenticated users without group assignment */}
         <Route
-          path="/onboarding"
+          path="/profile"
           element={
             <AuthGuard>
-              <OnboardingPage />
+              <ProfilePage key={user?.id} labels={labels.private} />
             </AuthGuard>
           }
         />
+        <Route path="/onboarding" element={<Navigate to="/profile" replace />} />
 
         {/* Protected Routes - Require approval */}
         <Route
           path="/cycles"
           element={
             <AuthGuard>
-              <StatusGuard>
-                <CyclesDashboardPage />
+              <StatusGuard labels={labels.private}>
+                <CyclesDashboardPage labels={labels.private} />
               </StatusGuard>
             </AuthGuard>
           }
@@ -92,8 +99,8 @@ const App = () => {
           path="/cycles/:cycleId/schedules"
           element={
             <AuthGuard>
-              <StatusGuard>
-                <SchedulesListPage />
+              <StatusGuard labels={labels.private}>
+                <SchedulesListPage labels={labels.private} language={language} />
               </StatusGuard>
             </AuthGuard>
           }
@@ -103,15 +110,15 @@ const App = () => {
           path="/cycles/:cycleId/schedules/:scheduleId"
           element={
             <AuthGuard>
-              <StatusGuard>
-                <ScheduleDetailPage />
+              <StatusGuard labels={labels.private}>
+                <ScheduleDetailPage labels={labels.private} language={language} />
               </StatusGuard>
             </AuthGuard>
           }
         />
 
         {/* Root redirect */}
-        <Route path="/" element={<Navigate to="/login" replace />} />
+        <Route path="/" element={<Navigate to={!user ? "/login" : planningScope(user) ? "/cycles" : "/profile"} replace />} />
 
         {/* Catch-all */}
         <Route path="*" element={<Navigate to="/login" replace />} />
