@@ -1,8 +1,11 @@
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import Button from "../../../components/Button";
 import Table from "../../../components/Table";
 import BlankCanvasForm from "../components/BlankCanvasForm";
 import ExportPDFButton from "../components/ExportPDFButton";
+
+const exportInputClasses =
+  "mt-1 min-h-11 w-full min-w-0 rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-700 scheme-light focus-visible:outline-2 focus-visible:outline-blue-600";
 
 const SandboxPage = ({ language, labels }) => {
   const [activities, setActivities] = useState([]);
@@ -10,6 +13,7 @@ const SandboxPage = ({ language, labels }) => {
   const [editingId, setEditingId] = useState(null);
   const activityForm = useRef(null);
   const editButton = useRef(null);
+  const exportFormId = useId();
   const hasActivities = activities.length > 0;
   const activitiesByStartTime = [...activities].sort((first, second) =>
     first.startTime.localeCompare(second.startTime)
@@ -111,6 +115,35 @@ const SandboxPage = ({ language, labels }) => {
         aria-label={labels.activities}
         className="space-y-4 rounded-lg bg-white p-4 shadow-md md:p-6"
       >
+        <div hidden={!hasActivities}>
+          <div className="grid gap-4 md:grid-cols-2">
+            <div>
+              <label className="block text-sm font-medium text-slate-700">
+                {labels.activityDate}
+                <input
+                  type="date"
+                  name="date"
+                  form={exportFormId}
+                  required
+                  aria-describedby={`${exportFormId}-date-hint`}
+                  className={exportInputClasses}
+                />
+              </label>
+              <p id={`${exportFormId}-date-hint`} className="mt-1 text-sm text-slate-600">
+                {labels.dateRequiredForExport}
+              </p>
+            </div>
+            <label className="block text-sm font-medium text-slate-700">
+              {labels.emphasis}
+              <input
+                type="text"
+                name="emphasis"
+                form={exportFormId}
+                className={exportInputClasses}
+              />
+            </label>
+          </div>
+        </div>
         {hasActivities && (
           <Table
             columns={activityColumns}
@@ -181,6 +214,7 @@ const SandboxPage = ({ language, labels }) => {
               {labels.export}
             </h2>
             <ExportPDFButton
+              formId={exportFormId}
               activities={activitiesByStartTime}
               goals={goals}
               language={language}

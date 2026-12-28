@@ -39,6 +39,9 @@ export const translations = {
       goals: "Day Goals",
       addGoal: "Add a goal",
       removeGoal: "Remove goal",
+      activityDate: "Activity Date",
+      emphasis: "Emphasis",
+      dateRequiredForExport: "The activity date is required to export to PDF.",
       export: "Export",
       exportPdf: "Export to PDF",
       activityTypes: {
@@ -106,6 +109,9 @@ export const translations = {
       goals: "Objetivos del día",
       addGoal: "Añadir un objetivo",
       removeGoal: "Quitar objetivo",
+      activityDate: "Fecha de la actividad",
+      emphasis: "Énfasis",
+      dateRequiredForExport: "La fecha de la actividad es obligatoria para exportar a PDF.",
       export: "Exportar",
       exportPdf: "Exportar a PDF",
       activityTypes: {

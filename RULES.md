@@ -43,3 +43,4 @@ When a change affects local setup, available commands or architecture, update th
 - Defined Educational, Itinerary and Group Activity types and the participating branch catalog for the public sandbox. [Sandbox activity grid](mp-front/RULES.md#public-sandbox-activity-grid)
 - Defined ascending start-time order for sandbox activities in the grid and PDF. [Sandbox activity grid](mp-front/RULES.md#public-sandbox-activity-grid)
 - Required a responsible person when creating or editing any sandbox activity type. [Sandbox activity grid](mp-front/RULES.md#public-sandbox-activity-grid)
+- Added an activity date and emphasis above the sandbox grid, and placed day goals after the timetable in the PDF. [Sandbox activity grid](mp-front/RULES.md#public-sandbox-activity-grid)

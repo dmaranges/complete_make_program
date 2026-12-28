@@ -60,7 +60,7 @@ const renderActivityDetail = (activity, labels) => {
   `;
 };
 
-const renderActivities = (activities, labels) => {
+const renderTimetable = (activities, labels) => {
   if (activities.length === 0) {
     return "";
   }
@@ -89,9 +89,6 @@ const renderActivities = (activities, labels) => {
         `).join("")}
       </tbody>
     </table>
-
-    <h2>${print.details}</h2>
-    ${activities.map((activity) => renderActivityDetail(activity, labels)).join("")}
   `;
 };
 
@@ -100,10 +97,18 @@ const renderGoals = (dayGoals, label) =>
     ? `<h2>${label}</h2><ul>${dayGoals.map((goal) => `<li>${escapeHtml(goal)}</li>`).join("")}</ul>`
     : "";
 
+const renderActivityDetails = (activities, labels) =>
+  activities.length > 0
+    ? `<h2>${labels.print.details}</h2>${activities.map((activity) => renderActivityDetail(activity, labels)).join("")}`
+    : "";
+
 export const exportPDFSchedule = (schedule, language = "en") => {
-  const { dayGoals = [], activities = [] } = schedule;
+  const { date, emphasis, dayGoals = [], activities = [] } = schedule;
   const locale = language === "es" ? "es" : "en";
   const labels = translations[locale].sandbox;
+  const activityDate = date
+    ? new Date(date).toLocaleDateString(locale, { timeZone: "UTC" })
+    : "";
   const printWindow = window.open("", "", "width=800,height=600");
 
   if (!printWindow) {
@@ -132,8 +137,11 @@ export const exportPDFSchedule = (schedule, language = "en") => {
       <body>
         <h1>${labels.print.heading}</h1>
         <p>${labels.print.date} ${new Date().toLocaleDateString(locale)}</p>
+        ${renderDetail(labels.activityDate, activityDate)}
+        ${renderDetail(labels.emphasis, emphasis)}
+        ${renderTimetable(activities, labels)}
         ${renderGoals(dayGoals, labels.goals)}
-        ${renderActivities(activities, labels)}
+        ${renderActivityDetails(activities, labels)}
       </body>
     </html>
   `;

@@ -67,6 +67,8 @@ Keep PDF generation in the browser for the sandbox, the schedule summary list an
 - Show activities by ascending start time in the grid and in the PDF, including its activity details. Refresh the order after adding an activity or saving a change to its start time. Break ties by creation order.
 - Save new activities to local state using their generated IDs and remove rows from that local state. **Save Activity** updates the same row by ID. **Cancel** discards changes made in the editor. Preserve previously saved values for fields hidden by a type change so they are available if the user switches back. Export the localized type and the details that apply to that type.
 - Show day goals and the browser PDF export once the draft contains an activity. Retain goals in local state if all activities are removed, and show them again when an activity is added.
+- Show the activity date and optional emphasis above the grid once the draft contains an activity. The date is the calendar day on which the program takes place. The emphasis is a short title for the program. Require a valid activity date for PDF export.
+- Print the activity date and emphasis above the timetable, followed by day goals and then individual activity details. Format the activity date in the selected language and preserve its calendar day across time zones.
 
 | Activity type | Fields in the sandbox |
 | --- | --- |
