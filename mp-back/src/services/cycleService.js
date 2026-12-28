@@ -1,4 +1,4 @@
-// Simulamos una base de datos
+// In-memory fixtures for the prototype.
 let cycles = [
   {
     id: 1,
@@ -56,20 +56,22 @@ let activities = [
   },
 ];
 
-const checkGrouoAndTree = (group_id, tree) => {
+const hasInvalidCycleScope = (groupId, tree) => {
   const isGroupIdValid =
-    typeof group_id === "number" && Number.isInteger(group_id);
+    typeof groupId === "number" && Number.isInteger(groupId);
   const isTreeValid = typeof tree === "string" && tree.trim().length > 0;
   return !isGroupIdValid || !isTreeValid;
 };
 
+const createInvalidCycleScopeResponse = () => ({
+  success: false,
+  message: "'group_id' debe ser un entero y 'tree' un texto no vacío.",
+});
+
 export const getAllCycles = (data) => {
   const { group_id, tree } = data;
-  if (checkGrouoAndTree(group_id, tree)) {
-    return {
-      success: false,
-      message: "'group_id' debe ser un entero y 'tree' un texto no vacío.",
-    };
+  if (hasInvalidCycleScope(group_id, tree)) {
+    return createInvalidCycleScopeResponse();
   }
   cycles.filter((cycle) => {
     cycle.group_id === group_id && cycle.tree === tree;
@@ -86,11 +88,8 @@ export const getCycle = (id) => {
 
 export const createCycle = (data) => {
   const { group_id, tree } = data;
-  if (checkGrouoAndTree(group_id, tree)) {
-    return {
-      success: false,
-      message: "'group_id' debe ser un entero y 'tree' un texto no vacío.",
-    };
+  if (hasInvalidCycleScope(group_id, tree)) {
+    return createInvalidCycleScopeResponse();
   }
 
   const newCycle = { id: Date.now(), ...data };
@@ -99,5 +98,3 @@ export const createCycle = (data) => {
 };
 
 export const updateCycle = (data) => {};
-
-//objetivos lugar materiales desarrollo cierre recursos

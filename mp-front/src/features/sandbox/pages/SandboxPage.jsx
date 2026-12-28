@@ -1,6 +1,7 @@
 import { useId, useRef, useState } from "react";
 import Button from "../../../components/Button";
 import Table from "../../../components/Table";
+import { resolveActivityType } from "../activityTypes";
 import BlankCanvasForm from "../components/BlankCanvasForm";
 import ExportPDFButton from "../components/ExportPDFButton";
 
@@ -73,7 +74,7 @@ const SandboxPage = ({ language, labels }) => {
         <div>
           <span className="font-medium">{title}</span>
           <span className="block text-xs text-slate-600">
-            {labels.activityTypes[activity.type ?? "educational"]}
+            {labels.activityTypes[resolveActivityType(activity.type)]}
           </span>
         </div>
       ),

@@ -1,28 +1,16 @@
-import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
-import axiosClient from "../../core/api/axiosClient";
+import { createSlice, createAsyncThunk, isAnyOf } from "@reduxjs/toolkit";
+import { getApiData } from "../../core/api/axiosClient";
 
 export const fetchSchedules = createAsyncThunk(
   "schedules/fetchSchedules",
-  async (cycleId, { rejectWithValue }) => {
-    try {
-      const response = await axiosClient.get(`/schedules?cycleId=${cycleId}`);
-      return response.data;
-    } catch (error) {
-      return rejectWithValue(error.response?.data || error.message);
-    }
-  },
+  (cycleId, { rejectWithValue }) =>
+    getApiData(`/schedules?cycleId=${cycleId}`, rejectWithValue),
 );
 
 export const fetchScheduleDetail = createAsyncThunk(
   "schedules/fetchScheduleDetail",
-  async (scheduleId, { rejectWithValue }) => {
-    try {
-      const response = await axiosClient.get(`/schedules/${scheduleId}`);
-      return response.data;
-    } catch (error) {
-      return rejectWithValue(error.response?.data || error.message);
-    }
-  },
+  (scheduleId, { rejectWithValue }) =>
+    getApiData(`/schedules/${scheduleId}`, rejectWithValue),
 );
 
 const initialState = {
@@ -72,30 +60,28 @@ const schedulesSlice = createSlice({
   },
   extraReducers: (builder) => {
     builder
-      .addCase(fetchSchedules.pending, (state) => {
-        state.loading = true;
-        state.error = null;
-      })
       .addCase(fetchSchedules.fulfilled, (state, action) => {
         state.loading = false;
         state.schedules = action.payload;
-      })
-      .addCase(fetchSchedules.rejected, (state, action) => {
-        state.loading = false;
-        state.error = action.payload;
-      })
-      .addCase(fetchScheduleDetail.pending, (state) => {
-        state.loading = true;
-        state.error = null;
       })
       .addCase(fetchScheduleDetail.fulfilled, (state, action) => {
         state.loading = false;
         state.currentSchedule = action.payload;
       })
-      .addCase(fetchScheduleDetail.rejected, (state, action) => {
-        state.loading = false;
-        state.error = action.payload;
-      });
+      .addMatcher(
+        isAnyOf(fetchSchedules.pending, fetchScheduleDetail.pending),
+        (state) => {
+          state.loading = true;
+          state.error = null;
+        },
+      )
+      .addMatcher(
+        isAnyOf(fetchSchedules.rejected, fetchScheduleDetail.rejected),
+        (state, action) => {
+          state.loading = false;
+          state.error = action.payload;
+        },
+      );
   },
 });
 

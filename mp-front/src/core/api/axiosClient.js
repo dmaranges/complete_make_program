@@ -36,4 +36,13 @@ axiosClient.interceptors.response.use(
   },
 );
 
+export const getApiData = async (path, onError) => {
+  try {
+    const { data } = await axiosClient.get(path);
+    return data;
+  } catch (error) {
+    return onError(error.response?.data || error.message);
+  }
+};
+
 export default axiosClient;

@@ -1,4 +1,5 @@
 import { scoutBranches, translations } from "../core/i18n/translations.js";
+import { activityTypeRules, resolveActivityType } from "../features/sandbox/activityTypes.js";
 
 const htmlEntities = {
   "&": "&amp;",
@@ -43,8 +44,9 @@ const renderEducationalDetails = (activity, { fields, print }) => `
 
 const renderActivityDetail = (activity, labels) => {
   const { fields, print, activityTypes } = labels;
-  const type = activity.type ?? "educational";
-  const branches = type === "group"
+  const type = resolveActivityType(activity.type);
+  const { hasEducationalDetails, hasParticipatingBranches } = activityTypeRules[type];
+  const branches = hasParticipatingBranches
     ? (activity.branches ?? []).map((branch) => scoutBranches[branch]).filter(Boolean)
     : [];
 
@@ -54,7 +56,7 @@ const renderActivityDetail = (activity, labels) => {
       ${renderDetail(fields.type, activityTypes[type])}
       ${renderDetail(fields.startTime, activity.startTime)}
       ${renderDetail(print.endTime, activity.endTime)}
-      ${type === "itinerary" ? "" : renderEducationalDetails(activity, labels)}
+      ${hasEducationalDetails ? renderEducationalDetails(activity, labels) : ""}
       ${renderList(fields.branches, branches)}
     </div>
   `;

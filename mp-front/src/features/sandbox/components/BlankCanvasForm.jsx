@@ -2,6 +2,11 @@ import { useId, useState } from "react";
 import { v4 as uuidv4 } from "uuid";
 import Button from "../../../components/Button";
 import { scoutBranches } from "../../../core/i18n/translations";
+import {
+  activityTypeRules,
+  defaultActivityType,
+  resolveActivityType,
+} from "../activityTypes";
 
 const inputClasses =
   "mt-1 w-full min-w-0 rounded-md border border-slate-300 px-3 py-2 focus:border-blue-600 focus-visible:outline-2 focus-visible:outline-blue-600";
@@ -14,9 +19,8 @@ const readText = (formData, name) => (formData.get(name) ?? "").trim();
 
 const BlankCanvasForm = ({ activity, labels, onSave, onCancel }) => {
   const materialsId = useId();
-  const [type, setType] = useState(activity?.type ?? "educational");
-  const isItinerary = type === "itinerary";
-  const isGroup = type === "group";
+  const [type, setType] = useState(() => resolveActivityType(activity?.type));
+  const { hasEducationalDetails, hasParticipatingBranches } = activityTypeRules[type];
 
   const handleSubmit = (formData) => {
     const updatedActivity = {
@@ -27,7 +31,7 @@ const BlankCanvasForm = ({ activity, labels, onSave, onCancel }) => {
       responsible: readText(formData, "responsible"),
     };
 
-    if (!isItinerary) {
+    if (hasEducationalDetails) {
       for (const field of detailFields) {
         updatedActivity[field] = readText(formData, field);
       }
@@ -37,13 +41,13 @@ const BlankCanvasForm = ({ activity, labels, onSave, onCancel }) => {
         .filter(Boolean);
     }
 
-    if (isGroup) {
+    if (hasParticipatingBranches) {
       updatedActivity.branches = formData.getAll("branches");
     }
 
     onSave(updatedActivity);
     if (!activity) {
-      setType("educational");
+      setType(defaultActivityType);
     }
   };
 
@@ -61,9 +65,9 @@ const BlankCanvasForm = ({ activity, labels, onSave, onCancel }) => {
             onChange={(event) => setType(event.target.value)}
             className={inputClasses}
           >
-            {Object.entries(labels.activityTypes).map(([value, label]) => (
+            {Object.keys(activityTypeRules).map((value) => (
               <option key={value} value={value}>
-                {label}
+                {labels.activityTypes[value]}
               </option>
             ))}
           </select>
@@ -103,7 +107,11 @@ const BlankCanvasForm = ({ activity, labels, onSave, onCancel }) => {
         </label>
       </div>
 
-      <fieldset hidden={!isGroup} disabled={!isGroup} className="min-w-0">
+      <fieldset
+        hidden={!hasParticipatingBranches}
+        disabled={!hasParticipatingBranches}
+        className="min-w-0"
+      >
         <legend className={labelClasses}>{labels.fields.branches}</legend>
         <div className="mt-1 grid gap-x-4 md:grid-cols-2">
           {Object.entries(scoutBranches).map(([branch, name]) => (
@@ -121,7 +129,11 @@ const BlankCanvasForm = ({ activity, labels, onSave, onCancel }) => {
         </div>
       </fieldset>
 
-      <fieldset hidden={isItinerary} disabled={isItinerary} className="min-w-0">
+      <fieldset
+        hidden={!hasEducationalDetails}
+        disabled={!hasEducationalDetails}
+        className="min-w-0"
+      >
         <legend className="sr-only">{labels.activityDetails}</legend>
         <div className="grid gap-4 md:grid-cols-2">
           {detailFields.map((field) => (

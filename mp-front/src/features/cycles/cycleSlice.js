@@ -1,16 +1,9 @@
 import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
-import axiosClient from "../../core/api/axiosClient";
+import { getApiData } from "../../core/api/axiosClient";
 
 export const fetchCycles = createAsyncThunk(
   "cycles/fetchCycles",
-  async (_, { rejectWithValue }) => {
-    try {
-      const response = await axiosClient.get("/cycles");
-      return response.data;
-    } catch (error) {
-      return rejectWithValue(error.response?.data || error.message);
-    }
-  },
+  (_, { rejectWithValue }) => getApiData("/cycles", rejectWithValue),
 );
 
 const initialState = {
