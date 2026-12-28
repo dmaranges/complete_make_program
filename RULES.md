@@ -11,7 +11,7 @@ The project is split into two packages. Each package owns its specification.
 ## Shared baseline
 
 - Use Node 24 and npm with each package's lockfile. Keep the API and UI independently runnable. The target development origins are `http://localhost:3000` for Express and `http://localhost:5173` for Vite.
-- Start the frontend alone to verify the public `/schedule` sandbox. For the integrated base, configure Google sign-in and seed SQL and MongoDB, then verify login, onboarding, a group leader's approval decision, approved access to cycles and schedules, and a save-and-reload of an existing program. Verify a second group cannot read or write those resources.
+- Start the frontend alone to verify the public `/schedule` sandbox. For the integrated base, configure Google sign-in and seed SQL and MongoDB. Verify all five roles, invitation acceptance by the intended account, activity changes and group leader feedback. Verify isolation across groups and between branches of the same group.
 - Add a neighboring test for each new application source file. Use Jest and Supertest for API behavior and Vitest and React Testing Library for frontend interactions. Keep fixtures small and use a smoke test for setup that would otherwise require live external services. Cover the affected application behavior with test doubles where practical.
 - Write concise code comments and JSDoc in English. Reuse existing code where it fits and include the imports and configuration needed to run the result.
 
@@ -20,12 +20,12 @@ The project is split into two packages. Each package owns its specification.
 | Finding in the original rules or current implementation | Resolution in the specifications |
 | --- | --- |
 | The route guard listed `/schedule` as private even though the sandbox and navbar made it public. | `/schedule` is public for every session state. Planning routes require approval and group access. |
-| The approval flow used both `PENDING` and `PENDING_APPROVAL`. The leader could reject an applicant in the UI specification, but the API and SQL model only supported approval. | The flow consistently uses `PENDING_APPROVAL` before a decision, with explicit approve and reject outcomes and endpoints. The frontend distinguishes onboarding from a submitted application by group assignment. |
+| The approval flow used inconsistent states and tied group access to the user profile. | The specification separates the Google profile from scoped role assignments. Group leader invitations grant access after acceptance by the invited account. |
 | Route prefixes, dev ports and wire shapes differed between the rules and the applications. | The backend specification owns the full HTTP paths and payloads. Both specs use the same dev origins. Cycle and schedule IDs have a single HTTP representation, and the editor uses `dayGoals` and the defined `Activity` fields. |
-| Write permissions, cycle ownership and cross-group checks were underspecified. | The contract defines approved-group scope and leader writes for the base, with creator ownership for deletion. Educator grant storage and management remain to be specified. |
+| Write permissions, cycle ownership and cross-group checks were underspecified. | The role matrix defines application, group and branch scopes and grants cycle, program, activity and feedback operations independently. |
 | SQL engine, runtime configuration, seed data and a runnable test workflow were unspecified. | The base uses PostgreSQL and MongoDB, documents the intended environment and initial scripts, and identifies the fixture data needed for the private flow. |
 
-The revised specifications are sufficient to scaffold both packages or migrate the current prototypes to the base described above. The repository still needs implementation work for OAuth, persistence, authorization, the versioned API and runnable test scripts. See each package's remaining product decisions for features beyond that base.
+Implement Google identity, profile storage and the scoped permissions in the backend before integrating access controls in the frontend. Resolve the remaining product decisions in the package specifications before implementing the affected behavior.
 
 ## Specification maintenance
 
@@ -44,3 +44,4 @@ When a change affects local setup, available commands or architecture, update th
 - Defined ascending start-time order for sandbox activities in the grid and PDF. [Sandbox activity grid](mp-front/RULES.md#public-sandbox-activity-grid)
 - Required a responsible person when creating or editing any sandbox activity type. [Sandbox activity grid](mp-front/RULES.md#public-sandbox-activity-grid)
 - Added an activity date and emphasis above the sandbox grid, and placed day goals after the timetable in the PDF. [Sandbox activity grid](mp-front/RULES.md#public-sandbox-activity-grid)
+- Defined Google-only sign-in, one active role per account, scoped planning permissions, in-app invitation acceptance, direct leader designations and group leader feedback. [Backend roles](mp-back/RULES.md#identity-and-permissions) · [Frontend profile and invitations](mp-front/RULES.md#profile-invitations-and-role-management)

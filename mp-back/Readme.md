@@ -28,10 +28,10 @@ The current app mounts the in-memory cycle router at `/cycles` and reuses the bo
 ## Base API and data flow
 
 - Google sign-in will use `POST /auth/google`. Protected user, cycle and schedule resources will use `/api/v1`. The full route table is in the [HTTP contract](RULES.md#http-contract).
-- For planning requests, authenticate the bearer token and load the current user from PostgreSQL. Require `APPROVED` and enforce the user's group and write permissions. Scope MongoDB reads and writes to the same group, including the parent cycle for schedules. [Identity and permissions](RULES.md#identity-and-permissions)
-- PostgreSQL will own identity, roles and group membership. MongoDB will own cycles and programs with embedded activities. The API passes the resolved authorization context between the two data layers. [Persistence](RULES.md#persistence)
+- For planning requests, authenticate the bearer token and load the user's active role assignment from PostgreSQL. Enforce group and branch scope and authorize activity changes, program changes and feedback independently. For programs and activities, verify the parent cycle. [Identity and permissions](RULES.md#identity-and-permissions)
+- PostgreSQL will own identity, role assignments, invitations, groups and branches. MongoDB will own cycles and programs with embedded activities. The API passes the resolved authorization context between the two data layers. [Persistence](RULES.md#persistence)
 - The planned development configuration includes `CORS_ORIGINS`, `DATABASE_URL`, `MONGODB_URI`, `GOOGLE_CLIENT_ID`, `JWT_SECRET` and `JWT_EXPIRES_IN`. The base still needs a backend environment example, SQL migration and seed commands. [Application and local setup](RULES.md#application-and-local-setup)
 
 ## Verification
 
-The current smoke check uses the prototype endpoints in [api.http](api.http). The route test files are placeholders and the package has no `npm test` script yet. The base will use Jest and Supertest for request validation, access control and the schedule save round trip. [Backend verification requirements](RULES.md#verification-and-remaining-product-decisions)
+The current smoke check uses the prototype endpoints in [api.http](api.http). The route test files are placeholders and the package has no `npm test` script yet. The base will use Jest and Supertest for request validation, access control and the schedule save round trip. [Backend verification requirements](RULES.md#verification)

@@ -16,18 +16,22 @@ Use `AuthContext` for the active session, including the token and `SessionUser`.
 
 | Route | Access and behavior |
 | --- | --- |
-| `/` | Redirect according to the current session. Guests go to `/login`, educators without a group go to `/onboarding`, pending or rejected applicants with a group go to `/approval` and approved group members go to `/cycles`. |
-| `/login` | Guests use `GoogleLoginButton` to sign in with Google. Submit the returned credential to the backend, store `{ token, user }` and route according to the user's status and group. Users already signed in follow the same destinations as `/`. |
-| `/onboarding` | A signed-in educator without a group supplies one field, `scoutGroupNumber`. Submit through the onboarding endpoint, update the session from the response and navigate to `/approval`. Show an error if the group number is unregistered. |
-| `/approval` | A signed-in educator with a `PENDING_APPROVAL` or `REJECTED` application sees their current state. A user-triggered status check calls `GET /api/v1/users/me`. Navigate to `/cycles` when approved. |
-| `/users/pending` | An approved `GROUP_LEADER` reviews pending educators in their group and can approve or reject them. Refresh the list or remove an applicant after a successful decision. |
-| `/cycles` | Approved group members see their cycles. `CyclesGrid` renders `CycleCard` for each cycle with its name, branch, date range and status. Selecting a card navigates to its schedules. |
-| `/cycles/:cycleId/schedules` | Approved group members see a grid of summaries for the selected cycle. The cards show the date and activity count and link to the program editor. The export action generates a PDF of the displayed summaries. |
-| `/cycles/:cycleId/schedules/:scheduleId` | Approved group members view goals and activities. Verify `ScheduleDetail.cycleId` matches the route before displaying it. Enable editing and Save when `canWrite` is true. Export the program locally. |
+| `/` | Guests go to `/login`. Signed-in users enter their account area or planning according to the permissions confirmed by the API. |
+| `/login` | Use `GoogleLoginButton` for all five roles, including administrators. Send the credential to the backend, store `{ token, user }` and load the access and invitation state returned for the account. |
+| `/cycles` | Group leaders see cycles across the branches of their group. Branch leaders, educators and protagonists see cycles of their assigned branch. Each card shows the cycle name, branch, date range and status and links to its programs. |
+| `/cycles/:cycleId/schedules` | Show the program summaries in the selected cycle when they are within the user's authorized scope. The cards show the date and activity count and link to the program detail. The export action generates a PDF of the displayed summaries. |
+| `/cycles/:cycleId/schedules/:scheduleId` | View goals and activities when the API grants read access. Verify `ScheduleDetail.cycleId` matches the route. Show editing, removal and feedback controls according to the resource capabilities. Export the program locally. |
 | `/schedule` | Public sandbox for all session states. Start with **Add Activity**, then manage and export the local draft in the browser. Opening and using this route makes no backend request or API-backed Redux dispatch. |
 | `/members` | Placeholder for the protagonist member summary. It displays a local availability message until the member feature is developed. |
 
-Private guards route guests to `/login`, educators without a group to `/onboarding` and pending or rejected applicants to `/approval`. A leader-only route also checks the role. The API enforces group ownership and permissions. Show distinct loading, empty and error states for requests, including `403` and `404`.
+Private guards route guests to `/login`. A successful Google sign-in allows users to access their profile and invitations. Planning requires an active assignment with the appropriate group and branch scope. Show distinct loading, empty and error states, including `403` and `404`. Use server-provided permissions for controls and route guards. The API authorizes every operation.
+
+## Profile, invitations and role management
+
+- From **Profile**, show the Google profile and the single active role and scope confirmed by the API. Give the administrator a control to designate a group leader directly for a specific Scout Group by email or by selecting an existing profile.
+- Give the group leader a control in **Profile** to invite educators or protagonists and manage their roles. Require the group leader to select a branch in their own group. Offer direct promotion to branch leader for existing educators of that branch.
+- Show invitations addressed to the user within **Profile** after Google sign-in, with the proposed role, group and branch. Offer explicit acceptance. Refresh the profile and available actions from the API after acceptance.
+- Accounts without an active assignment can use **Profile** and the public sandbox. Access for a new educator or protagonist comes through a group leader invitation. The authorized role manager changes assignments. The account displays the active assignment returned by the API after a direct designation or promotion.
 
 ## Global navigation
 
@@ -38,10 +42,10 @@ Use `src/components/NavBar.jsx` on all screens. Keep the header visible at the t
 | **New Activity** | Opens the local sandbox at `/schedule`, where the user can add an activity to a draft. |
 | **Program Cycles** | Opens `/cycles` through the existing route guards. |
 | **Member Summary** | Opens the protagonist member summary placeholder at `/members`. |
-| **Log In / Profile** | Guests open `/login`. Signed-in users can expand **Profile** to view the active session's name and email and select **Sign Out**. |
+| **Log In / Profile** | Guests open `/login`. Signed-in users can expand **Profile** to view their name and email, access invitations and scoped role management when available, and select **Sign Out**. |
 | **Language** | Switches between English and Spanish from the control next to **Log In / Profile** in every session state. |
 
-Show all three feature links in every session state. Read session details only from `AuthContext` and leave authorization to the route guards and API. Keep role-specific navigation and access to member data for the user-management work.
+Keep **New Activity** available in every session state. Read session and assignment details from `AuthContext` and use the API capabilities to show private planning and role-management actions. Define access to the protagonist member summary as part of the member feature.
 
 Bundle the translations for navigation, sign-in, the sandbox and its PDF in `src/core/i18n/translations.js`. Switch languages without reloading, requesting a translation file or clearing the active draft. Default to English and remember the selection in browser storage when available.
 
@@ -52,11 +56,14 @@ Use the canonical `ScheduleDetail` and `Activity` field names from the [API cont
 | Area | Behavior |
 | --- | --- |
 | `GoalsList` | Render `dayGoals` as editable text rows with add and remove controls. A new row starts empty. Omit empty draft goals when preparing the save payload. |
-| `ActivitiesTable` | Render a chronological table with start time, end time, title, responsible person and actions. Add an activity with a stable client-generated ID and empty editable fields. An edit action selects an activity by ID. |
-| `ActivityDetailForm` | Show the selected activity. Edit its title, times and responsible person plus objectives, location, materials, development, closure, resources and summary. Bind each input to its corresponding `Activity` field. |
-| Action bar | Save updates the existing program. Export generates a local PDF of the program displayed in the editor. |
+| `ActivitiesTable` | Render a chronological table with start time, end time, title, responsible person and permitted actions. Add activities with a stable client-generated ID and empty editable fields. Select an activity by ID to view or edit it. |
+| `ActivityDetailForm` | Show the selected activity in read-only mode or enable permitted edits. Bind inputs to the corresponding `Activity` fields. |
+| Feedback | Offer a separate per-activity comment control to group leaders within their group. Display comments to authorized readers, including protagonists of the activity's branch. |
+| Action bar | Save submits changes the requester is authorized to make. Export generates a local PDF of the program displayed. |
 
-Keep the active form draft local so typing does not re-render the parent table. Synchronize that activity on blur or after 1000 ms without typing. When switching activity or initiating Save, consolidate pending input first and prevent stale timers from applying it to the wrong draft. Send `{ date, dayGoals, activities }` to `PUT /api/v1/schedules/:id` only on explicit Save. Validate against the API fields before submission. Use the returned detail on success and retain the draft on failure. A read-only user can view and export the detail.
+Keep the active form draft local so typing does not re-render the parent table. Synchronize the activity on blur or after 1000 ms of inactivity. When switching activity or initiating Save, consolidate pending input first and prevent stale timers from applying it to the wrong draft. Submit authorized writes only on explicit Save and validate against the API contract. Use the returned detail on success and retain the draft on failure. A read-only user can view and export the detail.
+
+Show cycle creation, editing and removal and program creation and removal to the leader of the assigned branch. Branch leaders and educators can add, edit or remove activities and edit program dates, emphasis and goals within that branch. Use the specific API capabilities to determine which controls are available for each resource.
 
 Keep PDF generation in the browser for the sandbox, the schedule summary list and the schedule editor. Render user-entered content as text in the printable document. The exact print layout is open.
 
@@ -80,8 +87,8 @@ Keep PDF generation in the browser for the sandbox, the schedule summary list an
 
 - Use `createSlice`, `createAsyncThunk` and application hooks for shared API data. Key cycle lists by group, schedule lists by cycle and details by schedule ID within the active session. Deduplicate in-flight requests and reuse valid cached results, including empty results. Invalidate private data when the session or group changes. Keep temporary inputs and interaction state local and use React 19 Actions for form submission where applicable.
 - Use functional components and explicit Tailwind utility classes. Use mobile-first layouts, visible focus styles and accessible labels for controls. Reuse the existing shared components when their behavior fits.
-- Use Vitest and React Testing Library for meaningful interactions. Verify that the sandbox remains local for every session state, access guards route pending educators to `/approval`, leaders can decide applications, schedule cards open the right program and Save includes the latest draft. Cover both save success and failure and the read-only detail view. Exercise `npm run lint` and `npm run build` for frontend code changes.
+- Use Vitest and React Testing Library for meaningful interactions. Verify that the sandbox remains public, the intended invitee can accept an invitation, profile controls follow the current role and scope, schedule cards open the right program and Save includes the latest draft. Cover role-specific actions, feedback, save success and failure, and the protagonist's read-only detail view. Exercise `npm run lint` and `npm run build` for frontend code changes.
 
 ## Baseline and remaining product decisions
 
-The base supports Google sign-in, onboarding, approval decisions, approved read access and editing of existing schedules by authorized users. The private flow can start from development fixtures. Additional UI specifications are needed for profile editing, per-user permission management and any future administrator screen or persistent schedule creation. The public sandbox remains available while those flows are defined.
+Implement Google identity, profile storage, acceptance and role assignment in the backend first. Then connect Google sign-in, profile controls and permission-aware planning screens in the frontend. [Backend verification](../mp-back/RULES.md#verification)

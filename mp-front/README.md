@@ -28,11 +28,11 @@ The cycle and schedule screens currently make API reads. The checked-in [environ
 
 ## Base navigation and data flow
 
-- `/schedule` stays public and local for all session states. Google sign-in, onboarding, `/approval` and the leader's `/users/pending` view are part of the base. The prototype login screen and guards exist, while Google sign-in and the approval views still need integration. [Session and navigation](RULES.md#session-and-navigation)
-- Approved group members access `/cycles` and its schedule routes. The backend enforces group ownership and write permissions. The UI uses the returned `canWrite` value to enable editing. [Session and navigation](RULES.md#session-and-navigation)
-- The editor currently synchronizes activity changes to Redux locally. The base will keep each active draft local while typing and issue `PUT /api/v1/schedules/:id` only when the user selects Save. [Schedule detail and editor](RULES.md#schedule-detail-and-editor)
+- `/schedule` stays public and local for all session states. The base uses Google sign-in for all roles, with invitations and role management in **Profile**. The prototype login screen and guards exist. Google sign-in and role management still need integration. [Session and navigation](RULES.md#session-and-navigation)
+- `/cycles` and its schedule routes follow the user's single active role and its group or branch scope. The API returns separate capabilities for activity edits, program changes and feedback. [Session and navigation](RULES.md#session-and-navigation)
+- The editor currently synchronizes activity changes to Redux locally. The base will keep each active draft local while typing and submit authorized changes when the user selects Save. [Schedule detail and editor](RULES.md#schedule-detail-and-editor)
 - The base uses Vite at `http://localhost:5173`, `VITE_API_URL=http://localhost:3000/api/v1` and a public `VITE_GOOGLE_CLIENT_ID` matching the backend. Send Google sign-in to `POST /auth/google` at the API origin. [Application and local setup](RULES.md#application-and-local-setup)
 
 ## Verification
 
-For the prototype, use lint and build and exercise `/schedule` in the browser. Check the translation catalog with `node --test src/core/i18n/translations.test.js`. The package has no `npm test` script yet. The base will use Vitest and React Testing Library for route guards, approval, schedule editing and the local sandbox. [Frontend verification requirements](RULES.md#state-styling-and-verification)
+For the prototype, use lint and build and exercise `/schedule` in the browser. Check the translation catalog with `node --test src/core/i18n/translations.test.js`. The package has no `npm test` script yet. The base will use Vitest and React Testing Library for route guards, invitation acceptance, schedule editing and the local sandbox. [Frontend verification requirements](RULES.md#state-styling-and-verification)

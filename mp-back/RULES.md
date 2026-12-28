@@ -9,75 +9,99 @@ The README describes the current prototype's architecture and runnable commands 
 - Use Node 24, JavaScript ESM and Express 5. Keep `src/server.js` as the listening entry point and `src/app.js` importable by Supertest. Split routers, controllers, services, middleware and models by responsibility.
 - The target local API origin is `http://localhost:3000`. Public Google sign-in uses `/auth/google` at the API origin. Mount the application resources under `/api/v1`.
 - Provide a backend `.env.example` and document configuration and startup in the backend README when implementing the base. Use `PORT` (default `3000`), `CORS_ORIGINS` (allow `http://localhost:5173` in local development), `DATABASE_URL` (PostgreSQL), `MONGODB_URI`, `GOOGLE_CLIENT_ID`, `JWT_SECRET` and `JWT_EXPIRES_IN`. Keep secrets in backend configuration and fail startup clearly when required configuration or database connections are unavailable.
-- Provide `npm ci`, `npm run dev`, `npm start` and `npm test` as the documented workflow. Include commands for SQL migrations and development seed data. Seed at least two scout groups with cycles and schedules, plus a leader and educator accounts for approval scenarios. Use development data and configurable Google identities for manual sign-in.
+- Provide `npm ci`, `npm run dev`, `npm start` and `npm test` as the documented workflow. Include commands for SQL migrations and development seed data. Seed at least two scout groups, with multiple branches in one group, plus planning data, role assignments and pending invitations. Use development data and configurable Google identities for manual sign-in.
 
 ## Identity and permissions
 
-| Role | Identity and permissions |
-| --- | --- |
-| `ADMIN` | Provisioned internally. Registers official Scout Groups and their corporate accounts, assigns group leaders and is the only role that may change an official group number. The base uses internal provisioning and has no browser admin sign-in or implicit access to planning data. |
-| `GROUP_LEADER` | Assigned by an administrator. An approved leader can manage applications and planning permissions for their own group, and can create cycles, delete cycles and edit schedules within that group. |
-| `EDUCATOR` | Self-registers with Google and requests a registered group during onboarding. An approved educator can read their group's planning data. Creating a cycle requires a group-level write grant. Editing a schedule requires a write grant for its cycle. Deleting a cycle requires being its creator and still being an approved member of its group. |
+| Role | Scope | Permissions |
+| --- | --- | --- |
+| Administrator (`ADMIN`) | Application | Registers official Scout Groups and their corporate accounts, can change the official group number and designates group leaders by email address or existing profile for a specific group. The initial administrator is provisioned internally and signs in with Google. |
+| Group leader (`GROUP_LEADER`) | Own group | Invites educators and protagonists to a specified branch in the group. Manages those scoped role assignments and can designate an educator of the branch as its branch leader. Reads cycles and programs across the group's branches and posts feedback comments on their activities. |
+| Branch leader (`BRANCH_LEADER`) | Assigned branch | Reads cycles, programs and feedback. Creates, edits or deletes cycles. Creates or deletes entire programs and edits their date, emphasis and day goals. Adds, edits or removes activities. |
+| Branch educator (`EDUCATOR`) | Assigned branch | Reads cycles, programs and feedback. Adds, edits or removes activities and edits the program date, emphasis and day goals. |
+| Protagonist (`PROTAGONIST`) | Assigned branch | Reads cycles, programs and feedback. |
 
-New Google educators have `PENDING_APPROVAL` and no group. A successful onboarding request links the educator to a registered group and keeps `PENDING_APPROVAL`. A leader of that group may move an application to `APPROVED` or `REJECTED`. Only `APPROVED` grants planning access. A repeat of the same onboarding submission or decision returns the current result. A conflicting submission or decision returns `409`. Reapplication after rejection requires a separate product decision.
+Google is the sole sign-in method for all five roles. Verify the Google ID token against the configured client ID using the official library. Identify the user by the verified Google subject (`sub`) and return the application access token and session profile. Store application profiles without storing passwords. A Google sign-in establishes identity. Role assignments and their scope come from PostgreSQL.
 
-On Google sign-in, verify the Google ID token from the credential response against the configured client ID using the official library. Identify existing Google users by the verified subject. Browser sign-in serves educators and group leaders. Return an application access token and the session profile. Resolve the current role, status and group from SQL when authenticating an API request so approvals and membership changes take effect for existing sessions.
+Each account can have at most one active role assignment at a time. Administrators have application scope, group leaders have one group, and branch roles have one branch in one group. An authorized role change replaces the active assignment. A Google account without an assignment can access its profile, its invitations and the public sandbox.
 
-For cycles and schedules, chain `requireAuth`, `requireStatus` and group isolation. Require a verified bearer token, an explicitly approved group member and a matching `scoutGroupNumber`. Check the parent cycle as well as the schedule. Scope reads and writes at the data layer. Derive ownership and group from the authenticated context. Enforce write permissions on the API even when the UI hides its controls. For the base, start with leader writes and educator reads. Explicit educator write grants retain the scope described above and can be added when grant storage and management are specified.
+### Invitations and role changes
+
+Joining as an educator or protagonist requires a group leader invitation. The invitation records the target account, role, group and branch. Deliver it in the application profile after the invitee signs in with Google. The invitee explicitly accepts the invitation before its assignment becomes active. A targeted profile must match the signed-in application user. For an email invitation, match the verified Google email address. Accept an invitation only for its intended account and reuse the same assignment on repeated acceptance. A group leader can use the same flow to change an existing member's branch or role to educator or protagonist within that group. Acceptance replaces the existing branch assignment. Return a conflict if the account already has an incompatible active assignment outside that scope.
+
+An administrator directly assigns a group leader to the specified group. For an existing profile, apply the assignment immediately. For an email address without a profile, apply the designation at the first Google sign-in that verifies that email. A group leader directly promotes an active educator in their own group to branch leader for the educator's existing branch. Direct designations and promotions take effect once bound to the account, without an invitation acceptance step. Apply any authorized role change as a replacement of the current assignment.
+
+### Planning and feedback authorization
+
+Check authentication, active role assignment, group and branch on every protected operation. Authorize on the server and scope reads and writes at the data layer. A group leader's planning access covers the branches of their own group. Branch roles are limited to their assigned branch. For schedules and activities, verify the parent cycle and derive the branch from it. The hierarchy is cycle, program, then activity. Access to a branch and an activity permission apply only within that scope. Creation of a cycle does not grant separate permissions that survive a role or scope change.
+
+Apply the role matrix operation by operation. A group leader posts feedback linked to a specific activity in their group. The group leader can read feedback across their group. Branch leaders, educators and protagonists read it only for their own branch. Store feedback separately from the activity fields that educators and branch leaders can edit.
 
 ## HTTP contract
 
-Use JSON for request and response bodies. Success responses contain the resource or array directly, except sign-in, which returns `{ token, user }`, and cycle deletion, which returns no body. List queries with no matching items return `200` and `[]`.
+Use JSON for request and response bodies. Success responses contain the resource or array directly. Sign-in returns `{ token, user }` and `204` responses have an empty body. List queries with no matching items return `200` and `[]`.
 
 | Method and path | Input | Success and authorization |
 | --- | --- | --- |
-| `POST /auth/google` | `{ credential }` | `200` with `{ token, user }`. Public endpoint for Google sign-in. |
-| `GET /api/v1/users/me` | Bearer token | `200` with the current `SessionUser`, including during onboarding, approval or rejection. |
-| `PUT /api/v1/users/onboarding` | `{ scoutGroupNumber }` | `200` with the updated `SessionUser`. Educator requesting an existing group. |
-| `GET /api/v1/users/pending` | Bearer token | `200` with `SessionUser[]` for pending applicants assigned to the approved leader's group. |
-| `PATCH /api/v1/users/:id/approve` | Applicant ID | `200` with the updated `SessionUser`. Approved leader of the applicant's group. |
-| `PATCH /api/v1/users/:id/reject` | Applicant ID | `200` with the updated `SessionUser`. Approved leader of the applicant's group. |
-| `GET /api/v1/cycles` | Bearer token | `200` with `Cycle[]` in the approved user's group. |
-| `POST /api/v1/cycles` | `{ cycleName, branchName, startDate, endDate }` | `201` with the new `Cycle`. Approved leader or approved educator with a group-level write grant. The API assigns `ACTIVE`, the group and the creator. |
-| `DELETE /api/v1/cycles/:id` | Cycle ID | `204` for an approved leader or the cycle creator in the same group. Return `409` while the cycle has schedules, pending a product decision on deletion with dependents. |
-| `GET /api/v1/schedules?cycleId=:cycleId` | Required parent cycle ID | `200` with `ScheduleSummary[]` for an approved user in the same group. |
-| `GET /api/v1/schedules/:id` | Schedule ID | `200` with `ScheduleDetail` for an approved user in the same group. |
-| `PUT /api/v1/schedules/:id` | `{ date, dayGoals, activities }` | `200` with the updated `ScheduleDetail`. Approved leader or educator with a cycle-level write grant. Replaces the editable fields in an existing schedule and preserves its identity and ownership. |
+| `POST /auth/google` | `{ credential }` | `200` with `{ token, user }`. Public Google sign-in for all roles. |
+| `GET /api/v1/users/me` | Bearer token | `200` with the current `SessionUser` after Google sign-in, including for accounts without an active assignment. |
+| `POST /api/v1/admin/group-leaders` | `{ scoutGroupNumber, email }` or `{ scoutGroupNumber, userId }` | `201` with the direct group-leader designation. Requires an administrator. |
+| `POST /api/v1/invitations` | `{ role, branchId, email }` or `{ role, branchId, userId }` | `201` with the pending invitation for the selected branch. Requires a group leader of the branch's group and a target role of `EDUCATOR` or `PROTAGONIST`. |
+| `GET /api/v1/users/me/invitations` | Bearer token | `200` with invitations addressed to the authenticated Google profile. |
+| `POST /api/v1/users/me/invitations/:id/accept` | Invitation ID | `200` with the current `SessionUser` and its activated role when the invitee accepts. |
+| `POST /api/v1/users/:id/branch-leader` | Existing educator's profile ID | `200` with the updated assignment. Requires a group leader of the educator's group. The direct promotion keeps the educator's branch. |
+| `GET /api/v1/cycles` | Bearer token | `200` with `Cycle[]` within the caller's authorized planning scope. |
+| `POST /api/v1/cycles` | `{ cycleName, branchId, startDate, endDate }` | `201` with the new `Cycle`. Requires a branch leader assignment for `branchId`. The API assigns `ACTIVE`, the group and the creator. |
+| `PATCH /api/v1/cycles/:id` | Editable cycle metadata | `200` with the updated `Cycle` for a leader of the cycle's branch. |
+| `DELETE /api/v1/cycles/:id` | Cycle ID | `204` for a branch leader of that cycle's branch. Return `409` while the cycle has schedules, pending a product decision on deletion with dependents. |
+| `GET /api/v1/schedules?cycleId=:cycleId` | Required parent cycle ID | `200` with `ScheduleSummary[]` within the caller's authorized scope for the cycle. |
+| `POST /api/v1/schedules` | `{ cycleId, date, emphasis, dayGoals }` | `201` with the new `ScheduleDetail` for a leader of the parent cycle's branch. |
+| `GET /api/v1/schedules/:id` | Schedule ID | `200` with `ScheduleDetail` within the caller's authorized group and branch scope. |
+| `PUT /api/v1/schedules/:id` | `{ date, emphasis, dayGoals, activities }` | `200` with the updated `ScheduleDetail` when all changed fields and activity mutations are permitted for the caller's role in that branch. The schedule's identity and parent cycle are preserved. |
+| `DELETE /api/v1/schedules/:id` | Schedule ID | `204` for a leader of the parent cycle's branch. |
+| `GET /api/v1/schedules/:id/activities/:activityId/comments` | Schedule and activity IDs | `200` with feedback within the caller's group or branch scope. |
+| `POST /api/v1/schedules/:id/activities/:activityId/comments` | `{ body }` | `201` with the created feedback for a leader of the parent cycle's group. |
 
-Handle invalid payloads, unknown fields in writes and malformed IDs with `400`. Use `401` for invalid or missing credentials, `403` for a valid session denied by approval, role, grant or group checks, `404` for a missing resource or an unregistered group number, and `409` for the state conflicts above. Return a consistent `{ code, message }` JSON error and omit internal details. Configure appropriate payload limits, CORS, Helmet and rate limits. Use a final Express error handler and forward errors from code that Express cannot catch automatically.
+Authorize activity changes independently from changes to program metadata. Branch leaders and branch educators may edit the date, emphasis and day goals within their assigned branch. Check the permission for every change in a program update before writing any changes.
+
+Handle invalid payloads, unknown fields in writes and malformed IDs with `400`. Use `401` for invalid or missing credentials, `403` for a valid session without the required active role or scope, `404` for a missing resource, and `409` for state conflicts. Return a consistent `{ code, message }` JSON error and omit internal details. Configure appropriate payload limits, CORS, Helmet and rate limits. Use a final Express error handler and forward errors from code that Express cannot catch automatically.
 
 ## API fields and validation
 
 | Shape | Fields |
 | --- | --- |
-| `SessionUser` | `id` (SQL UUID string), `email`, `fullName`, `avatar` (URL string or `null`), `role`, `status`, `scoutGroupNumber` (integer or `null`). |
-| `Cycle` | `id` (MongoDB ObjectId serialized as a string), `cycleName`, `branchName`, `startDate`, `endDate`, `status`. The base creates cycles with status `ACTIVE`. |
+| `SessionUser` | `id` (SQL UUID string), `email`, `fullName`, `avatar` (URL string or `null`), `role` (current role or `null`), `scoutGroupNumber` (integer or `null`) and `branchId` (SQL UUID string or `null`). |
+| `Cycle` | `id` (MongoDB ObjectId serialized as a string), `cycleName`, `branchId` (SQL UUID string), `branchName`, `startDate`, `endDate`, `status`. The base creates cycles with status `ACTIVE`. |
 | `ScheduleSummary` | `id` and `cycleId` (MongoDB ObjectIds serialized as strings), `date`, `activityCount` (non-negative integer). |
-| `ScheduleDetail` | `id`, `cycleId`, `date`, `dayGoals` (array of strings), `activities` (array of `Activity`), `canWrite` (boolean computed for the requesting user). |
+| `ScheduleDetail` | `id`, `cycleId`, `date`, `emphasis`, `dayGoals` (array of strings), `activities` (array of `Activity`), and capabilities computed for the requester. Distinguish activity creation, editing, removal, program metadata changes and feedback. |
 | `Activity` | `id`, `startTime`, `endTime`, `title`, `responsible`, `objectives`, `location`, `materials`, `development`, `closure`, `resources`, `summary`. All fields are strings. IDs are stable and unique within the schedule. |
+| Activity feedback | `id`, `scheduleId`, `activityId`, `authorUserId`, `body` and `createdAt`. The server assigns the author and validates the activity in its schedule. |
 
 - Use `YYYY-MM-DD` for calendar dates and `HH:MM` for activity times. A cycle's `endDate` must be on or after its `startDate`. An activity has a nonblank title and an end time after its start time within the same day. Descriptive activity fields can be empty strings.
-- Require a positive integer `scoutGroupNumber`. Require nonblank `cycleName` and `branchName`. `dayGoals` and `activities` can be empty arrays. A submitted goal is a nonblank string.
+- Require a positive integer `scoutGroupNumber` when supplied and a registered `branchId` within the caller's authorized scope on writes that target a branch. Require a nonblank `cycleName`. `dayGoals` and `activities` can be empty arrays. A submitted goal is a nonblank string.
 - Serialize resource `_id` as `id` at the HTTP boundary. Generate resource IDs and ownership server-side. Accept client-generated stable activity IDs so editing and retrying a save do not duplicate activities.
 
 ## Persistence
 
-Use PostgreSQL for identity and RBAC and MongoDB for planning. Migrations establish SQL keys and constraints. SQL is authoritative for roles, status and group membership.
+Use PostgreSQL for identity, role assignments and invitations and MongoDB for planning. Migrations establish SQL keys and constraints. SQL is authoritative for access and scope.
 
 | SQL table | Fields |
 | --- | --- |
-| `Users` | `id` UUID primary key, `google_id` unique nullable string for internally provisioned accounts, `email` unique string, `full_name`, `avatar_url` nullable, `role` in `ADMIN`, `GROUP_LEADER`, `EDUCATOR`, `status` in `PENDING_APPROVAL`, `APPROVED`, `REJECTED`, `scout_group_id` nullable foreign key and `created_at`. |
+| `Users` | `id` UUID primary key, `google_id` unique string or `null` before binding an internally provisioned account, `email` unique string, `full_name`, `avatar_url` nullable and `created_at`. |
 | `ScoutGroups` | `id` UUID primary key, `group_number` positive unique integer, `group_name`, `official_email` for the group's corporate account and `created_at`. |
+| `ScoutBranches` | Stable branch `id`, parent `scout_group_id` and display name. |
+| Role assignments | Link a user and one of the five roles to its application, group or branch scope. Enforce at most one active assignment per account. An unbound group-leader designation records the intended email until a matching Google profile signs in. |
+| Invitations | Store the intended email or profile, issuer, role, group, branch and acceptance state for educator and protagonist invitations. Link acceptance to the authenticated profile and the resulting role assignment. |
 
 | MongoDB collection | Fields |
 | --- | --- |
-| `cycles` | `_id` ObjectId, `scoutGroupNumber` integer, `createdByUserId` SQL UUID string for creator authorization, `branchName`, `cycleName`, `startDate`, `endDate`, `status`, `createdAt`. |
-| `schedules` | `_id` ObjectId, `cycleId` ObjectId, `scoutGroupNumber` integer, `date`, `dayGoals`, embedded `activities`, `createdAt`. |
+| `cycles` | `_id` ObjectId, `scoutGroupNumber` integer, `branchId` SQL UUID string, `createdByUserId` SQL UUID string for provenance, `branchName`, `cycleName`, `startDate`, `endDate`, `status`, `createdAt`. |
+| `schedules` | `_id` ObjectId, `cycleId` ObjectId, `scoutGroupNumber` integer, `date`, `emphasis`, `dayGoals`, embedded `activities`, `createdAt`. |
+| `activityComments` | `_id` ObjectId, `scheduleId` ObjectId, `activityId` string, `authorUserId` SQL UUID string, `body`, `createdAt`. |
 
-Persist program dates consistently with the calendar-date contract and store `createdAt` as a timestamp. Validate that each schedule and its parent cycle share a group. In MongoDB store only the identifiers needed for scoping, parent lookup and ownership. Resolve the current user in SQL and query MongoDB with that authorization context, without cross-database joins or replicated user profiles. A future official group-number rename must update both document collections and preserve isolation. Define and test the coordinated migration before exposing the rename.
+Persist program dates consistently with the calendar-date contract and store `createdAt` as a timestamp. Validate that each schedule and its parent cycle share a group, and use the parent's branch for access. In MongoDB store only the identifiers needed for scoping, parent lookup and ownership. Resolve the current role and scope in SQL and query MongoDB with that authorization context, without cross-database joins or replicated user profiles. A future official group-number rename must update both document collections and preserve isolation. Define and test the coordinated migration before exposing the rename.
 
-## Verification and remaining product decisions
+## Verification
 
-- Use Jest and Supertest for route behavior. Test sign-in and onboarding boundaries, role and approval checks, cross-group isolation, cycle deletion conflicts, a scoped schedule read and the full `PUT` round trip. Include empty lists and malformed payloads. Keep fixtures small and use test doubles for external services when appropriate.
+- Use Jest and Supertest to verify Google sign-in, invitee identity and acceptance, direct group-leader designation and branch-leader promotion, the one-role constraint, group and branch isolation and authorized planning and feedback operations. Include empty lists, malformed payloads and cycle deletion conflicts. Keep fixtures small and use test doubles for external services when appropriate.
 - Development fixtures provide existing schedules to exercise the private list and editor. The public sandbox stays independent of persisted schedules.
-- Additional specifications are needed for persistent schedule creation, educator write-grant storage and management, editable profile fields, admin operations beyond internal provisioning, and reapplication after rejection. An educator's future profile editor can update their own permitted fields. Group association remains subject to the onboarding and group management rules. The starter project and the read and edit flow for seeded schedules can proceed with the contract above.
