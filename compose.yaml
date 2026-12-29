@@ -1,0 +1,121 @@
+services:
+  postgres:
+    image: postgres:16-bookworm
+    environment:
+      POSTGRES_DB: make_program
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:-postgres_local_dev}
+      POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD:-make_program_pg_dev}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./docker/postgres/init.sql:/docker-entrypoint-initdb.d/01-app-user.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-d", "make_program", "-U", "make_program"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 10s
+
+  mongo:
+    image: mongo:8.0
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: admin
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ADMIN_PASSWORD:-mongo_local_dev}
+      MONGO_INITDB_DATABASE: make_program
+      MONGO_APP_PASSWORD: ${MONGO_APP_PASSWORD:-make_program_mongo_dev}
+    ports:
+      - "127.0.0.1:${MONGO_PORT:-27017}:27017"
+    volumes:
+      - mongo-data:/data/db
+      - ./docker/mongo/init.js:/docker-entrypoint-initdb.d/01-app-user.js:ro
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          mongosh --quiet --host mongo --username make_program --password "$${MONGO_APP_PASSWORD}"
+          --authenticationDatabase make_program --eval 'if (!db.adminCommand({ ping: 1 }).ok) quit(1)'
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
+  backend:
+    build: ./mp-back
+    init: true
+    command: ["sh", "-c", "npm run db:migrate && exec npm run dev"]
+    environment:
+      PORT: "3000"
+      CORS_ORIGINS: "http://localhost:${FRONTEND_PORT:-5173}"
+      DATABASE_URL: "postgresql://make_program:${POSTGRES_APP_PASSWORD:-make_program_pg_dev}@postgres:5432/make_program"
+      MONGODB_URI: "mongodb://make_program:${MONGO_APP_PASSWORD:-make_program_mongo_dev}@mongo:27017/make_program?authSource=make_program"
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      JWT_SECRET: ${JWT_SECRET:-}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-1h}
+      INITIAL_ADMIN_EMAIL: ${INITIAL_ADMIN_EMAIL:-}
+      SEED_GROUP_LEADER_EMAIL: ${SEED_GROUP_LEADER_EMAIL:-group-leader@example.test}
+      SEED_EDUCATOR_EMAIL: ${SEED_EDUCATOR_EMAIL:-educator@example.test}
+    ports:
+      - "127.0.0.1:${BACKEND_PORT:-3000}:3000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mongo:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - >-
+          require('node:net').connect(3000, '127.0.0.1')
+          .once('connect', () => process.exit(0)).once('error', () => process.exit(1))
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    develop:
+      watch:
+        - action: sync
+          path: ./mp-back/src
+          target: /app/src
+        - action: sync+restart
+          path: ./mp-back/db
+          target: /app/db
+        - action: rebuild
+          path: ./mp-back/package.json
+        - action: rebuild
+          path: ./mp-back/package-lock.json
+
+  frontend:
+    build: ./mp-front
+    init: true
+    environment:
+      VITE_API_URL: "http://localhost:${BACKEND_PORT:-3000}/api/v1"
+      VITE_GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+    ports:
+      - "127.0.0.1:${FRONTEND_PORT:-5173}:5173"
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:5173/').then((response) => process.exit(response.ok ? 0 : 1)).catch(() => process.exit(1))"
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    develop:
+      watch:
+        - action: sync
+          path: ./mp-front
+          target: /app
+          ignore:
+            - package.json
+            - package-lock.json
+        - action: rebuild
+          path: ./mp-front/package.json
+        - action: rebuild
+          path: ./mp-front/package-lock.json
+
+volumes:
+  postgres-data:
+  mongo-data:

@@ -2,6 +2,10 @@
 
 Express 5 API in JavaScript ESM. Google is the only sign-in provider. PostgreSQL stores profiles, their single active role, groups, branches and invitations. MongoDB stores planning data and feedback. [Backend specification](RULES.md)
 
+## Docker development
+
+The root Compose stack starts PostgreSQL, MongoDB and Express, applies the SQL migration and uses the database service names for container connections. After startup, run `docker compose run --rm --no-deps backend npm run db:admin` from the root with `INITIAL_ADMIN_EMAIL` configured. [Shared Docker setup](../README.md#run-the-full-stack-with-docker)
+
 ## Local setup
 
 From `mp-back`, install the locked dependencies with Node 24 and npm.

@@ -10,6 +10,7 @@ The README describes the backend configuration, bootstrap commands and API workf
 - The target local API origin is `http://localhost:3000`. Public Google sign-in uses `/auth/google` at the API origin. Mount the application resources under `/api/v1`.
 - Provide a backend `.env.example` and document configuration and startup in the backend README when implementing the base. Use `PORT` (default `3000`), `CORS_ORIGINS` (allow `http://localhost:5173` in local development), `DATABASE_URL` (PostgreSQL), `MONGODB_URI`, `GOOGLE_CLIENT_ID`, `JWT_SECRET` and `JWT_EXPIRES_IN`. Keep secrets in backend configuration and fail startup clearly when required configuration or database connections are unavailable.
 - Provide `npm ci`, `npm run dev`, `npm start` and `npm test` as the documented workflow. Include commands for SQL migrations and development seed data. Seed at least two scout groups, with multiple branches in one group, plus planning data, role assignments and pending invitations. Use development data and configurable Google identities for manual sign-in.
+- In Docker Compose, initialize each database with its application user, wait for the database services and apply the SQL migration before starting Express. Keep the administrator provisioning command explicit and use the existing package scripts from the backend container. [Shared Docker setup](../README.md#run-the-full-stack-with-docker)
 
 ## Identity and permissions
 

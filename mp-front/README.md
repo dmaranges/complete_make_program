@@ -2,6 +2,10 @@
 
 React 19 application built with Vite, React Router 6, Redux Toolkit 2, Tailwind CSS 4 and Axios. The frontend owns session presentation, profile management and the program editor. [Frontend specification](RULES.md)
 
+## Docker development
+
+Start the full stack or run `docker compose up --build frontend` from the repository root for the public sandbox. Compose supplies the browser API URL and the Google client ID from the root configuration. [Shared Docker setup](../README.md#run-the-full-stack-with-docker)
+
 ## Local development
 
 Use Node 24 with npm. From `mp-front`, install the locked dependencies and start Vite.

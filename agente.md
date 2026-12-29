@@ -24,6 +24,10 @@ Whenever you add, change, move, or remove a specification, update the affected p
 | 4 | Redux keys private queries by scope and resource. The editor submits its local draft on explicit Save. | Keep server capabilities independent and preserve unsaved changes when a save fails. |
 | 5 | The packages document their verification commands and dependencies in their READMEs. | Follow the verification requested for the current task. |
 
+## Local Docker Development
+
+Use the root Compose file for the shared development services and keep each Dockerfile with its package. Reuse the same images and database initialization when adding integration workflows. Keep OAuth credentials in development environment files or workflow secrets. [Docker setup](README.md#run-the-full-stack-with-docker)
+
 ## Backend · `mp-back`
 
 - Keep `src/server.js` as the entry point used by the current scripts and `src/app.js` importable by Supertest. Put routes and middleware chains in `src/routes`, HTTP handling in `src/controllers`, reusable business rules in `src/services`, and persistence in `src/models`.

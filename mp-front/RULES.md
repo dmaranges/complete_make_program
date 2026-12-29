@@ -9,6 +9,7 @@ The README describes the integration and local development commands. [Frontend R
 - Use Node 24, Vite, JavaScript and JSX, React 19, React Router 6, Redux Toolkit 2, Tailwind CSS 4 and Axios. Use `src/main.jsx` to wire providers, `src/App.jsx` for routes, `src/core` for session and API infrastructure and `src/features` for `auth`, `cycles`, `schedules` and `sandbox`.
 - For local development, serve Vite at `http://localhost:5173`. In `.env.example`, document `VITE_API_URL=http://localhost:3000/api/v1` and `VITE_GOOGLE_CLIENT_ID`. Use the configured API base for private routes. Send `POST /auth/google` to the API origin, outside `/api/v1`. Use the same Google client ID as the backend. `VITE_*` variables are public browser configuration.
 - Document `npm ci`, `npm run dev`, `npm run lint`, `npm run build` and `npm test` when the base is implemented. The public sandbox must work with the frontend running by itself. Configure Express, Google and the databases to exercise private flows end to end.
+- In Docker Compose, bind Vite to all interfaces inside its container and publish it on the host loopback interface. Pass the host API URL and the shared Google client ID to Vite. Keep the frontend service independently runnable for the public sandbox. [Shared Docker setup](../README.md#run-the-full-stack-with-docker)
 
 ## Session and navigation
 

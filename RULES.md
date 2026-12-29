@@ -11,6 +11,7 @@ The project is split into two packages. Each package owns its specification.
 ## Shared baseline
 
 - Use Node 24 and npm with each package's lockfile. Keep the API and UI independently runnable. The target development origins are `http://localhost:3000` for Express and `http://localhost:5173` for Vite.
+- Keep the shared Docker development environment in the root `compose.yaml` and each application image in its package. Support the full stack, the databases alone and the public frontend alone. Bind published development ports to loopback and keep database data in named volumes. [Docker setup](README.md#run-the-full-stack-with-docker)
 - Start the frontend alone to verify the public `/schedule` sandbox. For the integrated base, configure Google sign-in and seed SQL and MongoDB. Verify all five roles, invitation acceptance by the intended account, activity changes and group leader feedback. Verify isolation across groups and between branches of the same group.
 - Add a neighboring test for each new application source file. Use Jest and Supertest for API behavior and Vitest and React Testing Library for frontend interactions. Keep fixtures small and use a smoke test for setup that would otherwise require live external services. Cover the affected application behavior with test doubles where practical.
 - Write concise code comments and JSDoc in English. Reuse existing code where it fits and include the imports and configuration needed to run the result.
@@ -47,3 +48,4 @@ When a change affects local setup, available commands or architecture, update th
 - Defined Google-only sign-in, one active role per account, scoped planning permissions, in-app invitation acceptance, direct leader designations and group leader feedback. [Backend roles](mp-back/RULES.md#identity-and-permissions) · [Frontend profile and invitations](mp-front/RULES.md#profile-invitations-and-role-management)
 - Implemented the backend access contract for Google sign-in, in-app invitations, role assignments and scoped planning. [Backend HTTP contract](mp-back/RULES.md#http-contract)
 - Connected frontend Google sign-in, Profile, invitations, and planning actions to the scoped API contract. [Frontend session and navigation](mp-front/RULES.md#session-and-navigation) · [Frontend profile and invitation management](mp-front/RULES.md#profile-invitations-and-role-management)
+- Added a shared Docker Compose environment, development images for both packages and initialization for the PostgreSQL and MongoDB application users. [Docker setup](README.md#run-the-full-stack-with-docker)
