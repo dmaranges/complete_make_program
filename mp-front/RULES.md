@@ -76,7 +76,7 @@ Use the canonical `ScheduleDetail` and `Activity` field names from the [API cont
 | `GoalsList` | Render `dayGoals` as editable text rows with add and remove controls. A new row starts empty. Omit empty draft goals when preparing the save payload. |
 | `ActivitiesTable` | Render a chronological table with start time, end time, title, responsible person and permitted actions. Add activities with a stable client-generated ID and empty editable fields. Select an activity by ID to view or edit it. |
 | `ActivityDetailForm` | Show the selected activity in read-only mode or enable permitted edits. Bind inputs to the corresponding `Activity` fields. |
-| Feedback | Offer a separate per-activity comment control to group leaders within their group. Display comments to authorized readers, including protagonists of the activity's branch. |
+| Feedback | For the planned program-level flow, offer a single feedback section in the program detail. Let group leaders post within their group and display feedback to authorized readers, including protagonists of the program's branch. |
 | Action bar | Save submits changes the requester is authorized to make. Export generates a local PDF of the program displayed. |
 
 Keep the active form draft local so typing does not re-render the parent table. Synchronize the activity on blur or after 1000 ms of inactivity. When switching activity or initiating Save, consolidate pending input first and prevent stale timers from applying it to the wrong draft. Submit authorized writes only on explicit Save and validate against the API contract. Use the returned detail on success and retain the draft on failure. A read-only user can view and export the detail.
@@ -86,6 +86,32 @@ Show cycle creation, editing and removal and program creation and removal to the
 When cycle deletion returns `CYCLE_HAS_SCHEDULES`, show a localized message explaining that the associated programs must be deleted first.
 
 Keep PDF generation in the browser for the sandbox, the schedule summary list and the schedule editor. Render user-entered content as text in the printable document. The exact print layout is open.
+
+### Concurrent activity editing
+
+In the planned editor, keep the loaded version of each activity separately from the local draft. On Save, submit only the user's changes, including the loaded version for edits and removals. Use the returned program after a successful save to refresh activities the user left untouched. [Save contract](../mp-back/RULES.md#concurrent-activity-editing)
+
+On `ACTIVITY_CONFLICT`, preserve the local draft and show the latest saved values and update date alongside the conflicting activity. If someone removed the activity, show that state. Let the editor accept the latest saved version or explicitly reapply the local changes against it before retrying.
+
+### Program feedback
+
+In the planned flow, show the program's feedback thread in its detail view independently of activity selection. Confirm program deletion with a notice that its feedback will also be removed. Cycle screens have no feedback of their own. [Feedback ownership](../mp-back/RULES.md#program-feedback-ownership)
+
+## Cycle objectives and program dates
+
+These requirements describe the planned cycle and program UI. [Data and validation rules](../mp-back/RULES.md#cycle-objectives-and-program-dates)
+
+- Let branch leaders add optional objectives when creating or editing a cycle. In the program editor, show the parent cycle's objectives as suggestions beside the day goals. Offer an explicit action to add a suggestion as a day goal and keep free-text goal entry available.
+- Highlight a suggestion in green once it is linked to a day goal in the current program. Include a localized text indicator so the meaning is visible without color. Update the highlight as the draft changes and update cycle-wide usage after a successful save.
+- Show a program date in red when it falls before the start or after the end of its cycle. Include a localized warning in the list and in the program view or editor, and allow the authorized user to create or save the program. Recalculate the warning when the date or the cycle range changes.
+
+Choose the cycle-wide usage display before implementing it. Each option uses the same saved objective references.
+
+| Option | What the cycle shows |
+| --- | --- |
+| Count | An indicator such as **Used in 3 programs** next to each objective. |
+| Program list | The dates and emphasis of the programs that use each objective, with links to their details. |
+| Count with expandable list | A compact count that expands into the list of programs and their links. |
 
 ## Public sandbox activity grid
 

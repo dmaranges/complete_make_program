@@ -17,7 +17,7 @@ The README describes the backend configuration, bootstrap commands and API workf
 | Role | Scope | Permissions |
 | --- | --- | --- |
 | Administrator (`ADMIN`) | Application | Registers official Scout Groups, updates their official email and designates group leaders by email address or existing profile for a specific group. The initial administrator is provisioned internally and signs in with Google. |
-| Group leader (`GROUP_LEADER`) | Own group | Invites educators and protagonists to a specified branch in the group. Manages those scoped role assignments and can designate an educator of the branch as its branch leader. Reads cycles and programs across the group's branches and posts feedback comments on their activities. |
+| Group leader (`GROUP_LEADER`) | Own group | Invites educators and protagonists to a specified branch in the group. Manages those scoped role assignments and can designate an educator of the branch as its branch leader. Reads cycles and programs across the group's branches and posts feedback on their programs. |
 | Branch leader (`BRANCH_LEADER`) | Assigned branch | Reads cycles, programs and feedback. Creates, edits or deletes cycles. Creates or deletes entire programs and edits their date, emphasis and day goals. Adds, edits or removes activities. |
 | Branch educator (`EDUCATOR`) | Assigned branch | Reads cycles, programs and feedback. Adds, edits or removes activities and edits the program date, emphasis and day goals. |
 | Protagonist (`PROTAGONIST`) | Assigned branch | Reads cycles, programs and feedback. |
@@ -43,7 +43,15 @@ An administrator directly assigns a group leader to the specified group. For an 
 
 Check authentication, active role assignment, group and branch on every protected operation. Authorize on the server and scope reads and writes at the data layer. A group leader's planning access covers the branches of their own group. Branch roles are limited to their assigned branch. For schedules and activities, verify the parent cycle and derive the branch from it. The hierarchy is cycle, program, then activity. Access to a branch and an activity permission apply only within that scope. Creation of a cycle does not grant separate permissions that survive a role or scope change.
 
-Apply the role matrix operation by operation. A group leader posts feedback linked to a specific activity in their group. The group leader can read feedback across their group. Branch leaders, educators and protagonists read it only for their own branch. Store feedback separately from the activity fields that educators and branch leaders can edit.
+Apply the role matrix operation by operation. A group leader can read and post feedback for programs in their group. Branch leaders, educators and protagonists read it only for their own branch. Store feedback separately from the program and activity fields that educators and branch leaders can edit.
+
+#### Program feedback ownership
+
+In the planned program feedback flow, every entry belongs to one program through its `scheduleId`. The program has one feedback thread. Cycles have no feedback of their own.
+
+- Use `GET /api/v1/schedules/:id/comments` to list feedback and `POST /api/v1/schedules/:id/comments` with `{ body }` to add it. Each entry exposes `id`, `scheduleId`, `authorUserId`, `body` and `createdAt`. Authorize both operations through the parent program and its cycle.
+- Migrate existing activity comments into their program's thread, preserving the author, text and date. Remove orphaned entries whose program has already been deleted. Use the program ID as the sole association for feedback after the transition.
+- Deleting a program also deletes all its feedback. Complete both deletions before returning `204` and support a safe retry if cleanup fails. Apply the existing program scope and deletion permission.
 
 ## Scout group hierarchy and profile data
 
@@ -94,8 +102,8 @@ Use JSON for request and response bodies. Success responses contain the resource
 | `GET /api/v1/schedules/:id` | Schedule ID | `200` with `ScheduleDetail` within the caller's authorized group and branch scope. |
 | `PUT /api/v1/schedules/:id` | `{ date, emphasis, dayGoals, activities }` | `200` with the updated `ScheduleDetail` when all changed fields and activity mutations are permitted for the caller's role in that branch. The schedule's identity and parent cycle are preserved. |
 | `DELETE /api/v1/schedules/:id` | Schedule ID | `204` for a leader of the parent cycle's branch. |
-| `GET /api/v1/schedules/:id/activities/:activityId/comments` | Schedule and activity IDs | `200` with feedback within the caller's group or branch scope. |
-| `POST /api/v1/schedules/:id/activities/:activityId/comments` | `{ body }` | `201` with the created feedback for a leader of the parent cycle's group. |
+| `GET /api/v1/schedules/:id/activities/:activityId/comments` | Schedule and activity IDs | Current activity-level route until the program feedback transition. Returns `200` with feedback within the caller's group or branch scope. |
+| `POST /api/v1/schedules/:id/activities/:activityId/comments` | `{ body }` | Current activity-level route until the program feedback transition. Returns `201` with the created feedback for a leader of the parent cycle's group. |
 
 Authorize activity changes independently from changes to program metadata. Branch leaders and branch educators may edit the date, emphasis and day goals within their assigned branch. Check the permission for every change in a program update before writing any changes.
 
@@ -112,11 +120,28 @@ Handle invalid payloads, unknown fields in writes and malformed IDs with `400`. 
 | `ScheduleSummary` | `id` and `cycleId` (MongoDB ObjectIds serialized as strings), `date`, `activityCount` (non-negative integer). |
 | `ScheduleDetail` | `id`, `cycleId`, `date`, `emphasis`, `dayGoals` (array of strings), `activities` (array of `Activity`), and capabilities computed for the requester. Distinguish activity creation, editing, removal, program metadata changes and feedback. |
 | `Activity` | `id`, `startTime`, `endTime`, `title`, `responsible`, `objectives`, `location`, `materials`, `development`, `closure`, `resources`, `summary`. All fields are strings. IDs are stable and unique within the schedule. |
-| Activity feedback | `id`, `scheduleId`, `activityId`, `authorUserId`, `body` and `createdAt`. The server assigns the author and validates the activity in its schedule. |
+| Activity feedback (current) | `id`, `scheduleId`, `activityId`, `authorUserId`, `body` and `createdAt`. The server assigns the author and validates the activity in its schedule. See the [planned program feedback contract](#program-feedback-ownership). |
 
 - Use `YYYY-MM-DD` for calendar dates and `HH:MM` for activity times. A cycle's `endDate` must be on or after its `startDate`. An activity has a nonblank title and an end time after its start time within the same day. Descriptive activity fields can be empty strings.
 - Require a positive integer `scoutGroupNumber` when supplied and a registered `branchId` within the caller's authorized scope on writes that target a branch. Require a nonblank `cycleName`. `dayGoals` and `activities` can be empty arrays. A submitted goal is a nonblank string.
 - Serialize resource `_id` as `id` at the HTTP boundary. Generate resource IDs and ownership server-side. Accept client-generated stable activity IDs so editing and retrying a save do not duplicate activities.
+
+### Concurrent activity editing
+
+These requirements describe the planned changes to program saves.
+
+- Give each saved activity a server-generated UTC `updatedAt` and an independent integer `version`. Set the timestamp on creation and increment the version and set a new timestamp when that activity's content changes. For legacy activities, use version `0` and an unknown timestamp until their first update.
+- On `PUT /api/v1/schedules/:id`, submit explicit additions, edits and removals rather than inferring them from a full activity list. Include the version the editor loaded for each activity it edits or removes. Send only program metadata fields changed in the draft. A successful save returns the updated program, including the latest saved state of activities outside the submitted changes.
+- Compare the requested activity versions with the saved ones before applying the changes. Changes to different activities can be saved independently. If a requested edit or removal targets an activity changed or removed since it was loaded, reject the whole save before applying changes. Return `409 ACTIVITY_CONFLICT` with the conflicting IDs and their latest saved contents, versions and timestamps, or an indication that an activity was removed.
+
+### Cycle objectives and program dates
+
+These requirements describe the planned extension to cycle and schedule data.
+
+- Allow a branch leader to add or edit optional `cycleObjectives` when creating or updating a cycle in their branch. Each objective has a stable ID and nonblank text. A cycle without objectives has an empty list, including cycles stored before this change.
+- A program day goal has its own text and can carry a `cycleObjectiveId` when explicitly added from a suggestion. Validate new references against the program's parent cycle. Read existing string goals as free-text goals without an objective reference. Keep the copied goal text independent of later changes to the source objective.
+- Derive objective usage from saved programs that reference each objective. Count distinct programs and make their IDs, dates and emphasis available within the caller's authorized planning scope. A program counts once per objective, even when more than one of its day goals references that objective. Removing the last reference from a program or deleting the program updates the usage.
+- Allow valid program dates before the cycle's start or after its end on both creation and update. Compare against the parent cycle's current date range with both boundaries included. Editing the cycle's date range preserves the programs' dates and changes only which dates fall outside the range.
 
 ## Persistence
 
