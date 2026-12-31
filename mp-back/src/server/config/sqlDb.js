@@ -21,10 +21,15 @@ export const withTransaction = async (pool, work) => {
 export const lockTransactionKey = (db, key) =>
   db.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [key]);
 
+const migrationFiles = ["001_identity.sql", "002_scout_group_hierarchy.sql"];
+
 export const migrateSql = async (pool) => {
-  const schema = await readFile(new URL("../../../db/001_identity.sql", import.meta.url), "utf8");
+  const migrations = await Promise.all(migrationFiles.map((file) =>
+    readFile(new URL("../../../db/" + file, import.meta.url), "utf8")));
   await withTransaction(pool, async (db) => {
     await lockTransactionKey(db, "make-program:migrations");
-    await db.query(schema);
+    for (const migration of migrations) {
+      await db.query(migration);
+    }
   });
 };

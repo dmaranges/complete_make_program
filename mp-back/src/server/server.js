@@ -41,10 +41,40 @@ const readServerConfig = (env) => {
   };
 };
 
-const seedGroups = [
-  { scoutGroupNumber: 901, name: "Development Scout Group", officialEmail: "group901@example.test", branches: ["Lobatos y Lobeznas", "Scouts"] },
-  { scoutGroupNumber: 902, name: "Second Development Scout Group", officialEmail: "group902@example.test", branches: ["Scouts", "Caminantes"] },
+const seedZones = [
+  {
+    id: "00000000-0000-4000-8000-000000000901",
+    name: "Development Zone 1",
+    districtId: "00000000-0000-4001-8000-000000000901",
+  },
+  {
+    id: "00000000-0000-4000-8000-000000000902",
+    name: "Development Zone 2",
+    districtId: "00000000-0000-4001-8000-000000000902",
+  },
 ];
+
+const seedGroups = [
+  {
+    scoutGroupNumber: 901, name: "Development Scout Group", officialEmail: "group901@example.test",
+    branches: ["Lobatos y Lobeznas", "Scouts"], districtId: seedZones[0].districtId,
+  },
+  {
+    scoutGroupNumber: 902, name: "Second Development Scout Group", officialEmail: "group902@example.test",
+    branches: ["Scouts", "Caminantes"], districtId: seedZones[1].districtId,
+  },
+];
+
+const seedTerritory = (pool) => withTransaction(pool, async (db) => {
+  for (const zone of seedZones) {
+    await db.query("INSERT INTO scout_zones (id, name) VALUES ($1, $2) ON CONFLICT (id) DO NOTHING",
+      [zone.id, zone.name]);
+    await db.query(
+      "INSERT INTO scout_districts (id, scout_zone_id, district_number) VALUES ($1, $2, 1) ON CONFLICT (id) DO NOTHING",
+      [zone.districtId, zone.id],
+    );
+  }
+});
 
 const seedObjectId = (value) => new ObjectId(value.toString(16).padStart(24, "0"));
 
@@ -100,6 +130,7 @@ const seedDevelopment = async (pool, planning, env) => {
   if (env.NODE_ENV === "production") {
     throw new Error("Development fixtures cannot be installed in production.");
   }
+  await seedTerritory(pool);
   const groups = [];
   for (const [index, fixture] of seedGroups.entries()) {
     const group = await findGroup(pool, fixture.scoutGroupNumber) ?? await createGroup(pool, fixture);
@@ -138,9 +169,14 @@ export const runServerCommand = async (command, env) => {
     if (command === "migrate") {
       await migrateSql(pool);
       console.log("PostgreSQL schema is current.");
+      const { rowCount } = await pool.query("SELECT 1 FROM scout_groups WHERE scout_district_id IS NULL LIMIT 1");
+      if (rowCount > 0) {
+        console.warn("Existing scout groups still need confirmed districts. See the backend README for the backfill.");
+      }
       return;
     }
     await pool.query("SELECT 1 FROM role_assignments LIMIT 0");
+    await pool.query("SELECT 1 FROM scout_districts LIMIT 0");
     if (command === "admin") {
       const email = parseInput(emailAddress, requireSetting(env, "INITIAL_ADMIN_EMAIL"));
       await provisionAdministrator(pool, email);

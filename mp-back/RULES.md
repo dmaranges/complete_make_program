@@ -40,26 +40,14 @@ Apply the role matrix operation by operation. A group leader posts feedback link
 
 ## Scout group hierarchy and profile data
 
-This section specifies planned behavior. District and zone access to planning and feedback will be defined separately.
+This hierarchy provides the group relationships needed for future district and zone access to planning and feedback.
 
 - Store zones and districts in PostgreSQL with stable IDs. Each district belongs to exactly one zone. Identify its official number with a unique constraint on `(scout_zone_id, district_number)` so the same number can occur in different zones.
 - Each scout group belongs to exactly one district. Store a foreign key to the district and derive the zone from that relationship. Keep the official group number unique across the application.
 - Store the foundation date as a nullable PostgreSQL `DATE` in `founding_date`. A newly registered group starts with `null`. Serialize the date as `foundingDate` using `YYYY-MM-DD` or `null`. Keep `created_at` as the timestamp of registration in the application.
-- Backfill each existing group's district from confirmed information before enforcing the required foreign key. Leave unconfirmed foundation dates unset.
+- Require a district for new groups. Backfill each existing group's district from confirmed information before enforcing `NOT NULL` for the whole table. During that transition, return `null` for a legacy group's district and zone fields while its district is unset. Leave unconfirmed foundation dates unset. [Backfill workflow](Readme.md#scout-group-catalog-and-existing-records)
 
 Group leaders and branch roles can read their assigned group's details. Administrators can read registered groups through the administrative directory. Only the active group leader of the group can set, correct or clear its foundation date. The API resolves the group from the current assignment and validates the role on each write. The remaining group fields are read-only in Profile. Administrators select the district when registering a group.
-
-### Planned API changes
-
-| Method and path | Input | Success and authorization |
-| --- | --- | --- |
-| `GET /api/v1/users/me/group` | Bearer token | `200` with the details of the caller's assigned group for group leaders and branch roles. Return `403` when there is no group assignment. |
-| `PATCH /api/v1/users/me/group/founding-date` | `{ foundingDate }` as a valid calendar date or `null` | `200` with the updated group details. Require the active `GROUP_LEADER` role for the group derived from the caller's assignment. |
-| `GET /api/v1/admin/districts` | Bearer token | `200` with districts and their parent zones for district selection during group registration. Require `ADMIN`. |
-| `GET /api/v1/admin/groups` | Bearer token | Extend each entry in the administrative group directory with the district, zone and founding date. |
-| `POST /api/v1/admin/groups` | Existing registration fields plus a required `districtId` | `201` with the registered group and branches. Require `ADMIN` and a valid district. |
-
-The group details include the group ID, official number, name, official email, district ID and number, zone ID and display label, and the nullable `foundingDate`. Return `403` for an authenticated caller without the privilege to set the foundation date.
 
 ## HTTP contract
 
@@ -69,10 +57,13 @@ Use JSON for request and response bodies. Success responses contain the resource
 | --- | --- | --- |
 | `POST /auth/google` | `{ credential }` | `200` with `{ token, user }`. Public Google sign-in for all roles. |
 | `GET /api/v1/users/me` | Bearer token | `200` with the current `SessionUser` after Google sign-in, including for accounts without an active assignment. |
+| `GET /api/v1/users/me/group` | Bearer token | `200` with `ScoutGroupDetails` for the caller's assigned group. Return `403` when there is no group assignment. |
+| `PATCH /api/v1/users/me/group/founding-date` | `{ foundingDate }` as a valid calendar date or `null` | `200` with the updated `ScoutGroupDetails`. Require the active `GROUP_LEADER` role for the group derived from the caller's assignment. |
 | `GET /api/v1/users/me/branches` | Bearer token | `200` with branch identifiers and names within the caller's assigned scope. |
 | `GET /api/v1/users` | Bearer token | `200` with the active branch member profiles of the requesting group leader's group. |
-| `GET /api/v1/admin/groups` | Bearer token | `200` with the registered groups for an administrator. |
-| `POST /api/v1/admin/groups` | `{ scoutGroupNumber, name, officialEmail, branches }` | `201` with the group and its registered branches for an administrator. |
+| `GET /api/v1/admin/districts` | Bearer token | `200` with `ScoutDistrict[]` for an administrator. |
+| `GET /api/v1/admin/groups` | Bearer token | `200` with `ScoutGroupDetails[]` for an administrator. |
+| `POST /api/v1/admin/groups` | `{ scoutGroupNumber, name, officialEmail, districtId, branches }` | `201` with `ScoutGroupDetails` and its registered branches for an administrator. Return `404` for an unknown district. |
 | `POST /api/v1/admin/group-leaders` | `{ scoutGroupNumber, email }` or `{ scoutGroupNumber, userId }` | `201` with the direct group-leader designation. Requires an administrator. |
 | `POST /api/v1/invitations` | `{ role, branchId, email }` or `{ role, branchId, userId }` | `201` with the pending invitation for the selected branch. Requires a group leader of the branch's group and a target role of `EDUCATOR` or `PROTAGONIST`. |
 | `GET /api/v1/users/me/invitations` | Bearer token | `200` with invitations addressed to the authenticated Google profile. |
@@ -99,6 +90,8 @@ Handle invalid payloads, unknown fields in writes and malformed IDs with `400`. 
 | Shape | Fields |
 | --- | --- |
 | `SessionUser` | `id` (SQL UUID string), `email`, `fullName`, `avatar` (URL string or `null`), `role` (current role or `null`), `scoutGroupNumber` (integer or `null`) and `branchId` (SQL UUID string or `null`). |
+| `ScoutDistrict` | `districtId` (SQL UUID string), `districtNumber` (positive integer), `zoneId` (SQL UUID string) and `zoneName` (display label). |
+| `ScoutGroupDetails` | `id` (SQL UUID string), `scoutGroupNumber`, `name`, `officialEmail`, `foundingDate` (calendar date or `null`) and the four `ScoutDistrict` fields. Those four fields are `null` for a legacy group awaiting district backfill. |
 | `Cycle` | `id` (MongoDB ObjectId serialized as a string), `cycleName`, `branchId` (SQL UUID string), `branchName`, `startDate`, `endDate`, `status`. The base creates cycles with status `ACTIVE`. |
 | `ScheduleSummary` | `id` and `cycleId` (MongoDB ObjectIds serialized as strings), `date`, `activityCount` (non-negative integer). |
 | `ScheduleDetail` | `id`, `cycleId`, `date`, `emphasis`, `dayGoals` (array of strings), `activities` (array of `Activity`), and capabilities computed for the requester. Distinguish activity creation, editing, removal, program metadata changes and feedback. |
@@ -116,7 +109,9 @@ Use PostgreSQL for identity, role assignments and invitations and MongoDB for pl
 | SQL table | Fields |
 | --- | --- |
 | `Users` | `id` UUID primary key, `google_id` unique string or `null` before binding an internally provisioned account, `email` unique string, `full_name`, `avatar_url` nullable and `created_at`. |
-| `ScoutGroups` | `id` UUID primary key, `group_number` positive unique integer, `group_name`, `official_email` for the group's corporate account and `created_at`. |
+| `ScoutZones` | `id` UUID primary key and `name` for display. |
+| `ScoutDistricts` | `id` UUID primary key, required `scout_zone_id` foreign key and positive `district_number`, unique within the zone. |
+| `ScoutGroups` | `id` UUID primary key, `group_number` positive unique integer, `group_name`, `official_email` for the group's corporate account, `scout_district_id` foreign key, nullable `founding_date` and `created_at`. |
 | `ScoutBranches` | Stable branch `id`, parent `scout_group_id` and display name. |
 | Role assignments | Link a user and one of the five roles to its application, group or branch scope. Enforce at most one active assignment per account. An unbound group-leader designation records the intended email until a matching Google profile signs in. |
 | Invitations | Store the intended email or profile, issuer, role, group, branch and acceptance state for educator and protagonist invitations. Link acceptance to the authenticated profile and the resulting role assignment. |

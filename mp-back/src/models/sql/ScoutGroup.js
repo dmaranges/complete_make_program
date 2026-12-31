@@ -2,6 +2,16 @@ import { randomUUID } from "node:crypto";
 import { HttpError } from "../../middlewares/generalValidation.js";
 import { withTransaction } from "../../server/config/sqlDb.js";
 
+const territoryFields = `d.id AS "districtId", d.district_number AS "districtNumber",
+    z.id AS "zoneId", z.name AS "zoneName"`;
+
+const groupDetailsSelect = `SELECT g.id, g.group_number AS "scoutGroupNumber", g.group_name AS name,
+    g.official_email AS "officialEmail", to_char(g.founding_date, 'YYYY-MM-DD') AS "foundingDate",
+    ${territoryFields}
+  FROM scout_groups AS g
+  LEFT JOIN scout_districts AS d ON d.id = g.scout_district_id
+  LEFT JOIN scout_zones AS z ON z.id = d.scout_zone_id`;
+
 export const findGroup = async (db, number) => {
   const { rows } = await db.query(
     'SELECT id, group_number AS "scoutGroupNumber", group_name AS name, official_email AS "officialEmail" FROM scout_groups WHERE group_number = $1',
@@ -21,10 +31,30 @@ export const findBranch = async (db, id) => {
 };
 
 export const listGroups = async (db) => {
+  const { rows } = await db.query(groupDetailsSelect + " ORDER BY g.group_number");
+  return rows;
+};
+
+export const getGroupDetails = async (db, groupId) => {
+  const { rows: [group] } = await db.query(groupDetailsSelect + " WHERE g.id = $1", [groupId]);
+  if (!group) {
+    throw new HttpError(404, "GROUP_NOT_FOUND", "The scout group does not exist.");
+  }
+  return group;
+};
+
+export const listDistricts = async (db) => {
   const { rows } = await db.query(
-    'SELECT id, group_number AS "scoutGroupNumber", group_name AS name, official_email AS "officialEmail" FROM scout_groups ORDER BY group_number',
+    `SELECT ${territoryFields}
+       FROM scout_districts AS d JOIN scout_zones AS z ON z.id = d.scout_zone_id
+       ORDER BY z.name, d.district_number, d.id`,
   );
   return rows;
+};
+
+export const updateGroupFoundingDate = async (db, groupId, foundingDate) => {
+  await db.query("UPDATE scout_groups SET founding_date = $2::date WHERE id = $1", [groupId, foundingDate]);
+  return getGroupDetails(db, groupId);
 };
 
 export const listBranches = async (db, groupId, branchId = null) => {
@@ -35,12 +65,17 @@ export const listBranches = async (db, groupId, branchId = null) => {
   return rows;
 };
 
-export const createGroup = (pool, { scoutGroupNumber, name, officialEmail, branches }) =>
+export const createGroup = (pool, { scoutGroupNumber, name, officialEmail, branches, districtId }) =>
   withTransaction(pool, async (db) => {
+    const district = await db.query("SELECT id FROM scout_districts WHERE id = $1 FOR KEY SHARE", [districtId]);
+    if (district.rowCount === 0) {
+      throw new HttpError(404, "DISTRICT_NOT_FOUND", "The scout district does not exist.");
+    }
     const id = randomUUID();
     const result = await db.query(
-      "INSERT INTO scout_groups (id, group_number, group_name, official_email) VALUES ($1, $2, $3, $4) ON CONFLICT (group_number) DO NOTHING",
-      [id, scoutGroupNumber, name, officialEmail],
+      `INSERT INTO scout_groups (id, group_number, group_name, official_email, scout_district_id)
+       VALUES ($1, $2, $3, $4, $5) ON CONFLICT (group_number) DO NOTHING`,
+      [id, scoutGroupNumber, name, officialEmail, districtId],
     );
     if (result.rowCount === 0) {
       throw new HttpError(409, "GROUP_EXISTS", "The scout group already exists.");
@@ -51,5 +86,6 @@ export const createGroup = (pool, { scoutGroupNumber, name, officialEmail, branc
         [randomUUID(), id, branch],
       );
     }
-    return { id, scoutGroupNumber, name, officialEmail, branches: await listBranches(db, id) };
+    const group = await getGroupDetails(db, id);
+    return { ...group, branches: await listBranches(db, id) };
   });
