@@ -56,6 +56,14 @@ This hierarchy provides the group relationships needed for future district and z
 
 Group leaders and branch roles can read their assigned group's details. Administrators can read registered groups through the administrative directory. Only the active group leader of the group can set, correct or clear its foundation date. The API resolves the group from the current assignment and validates the role on each write. Administrators select the district during registration and can update the official email of an existing group.
 
+## Optional AI credentials
+
+Gemini API excludes API clients directed toward or likely to be accessed by people under 18. Make Program serves protagonists who may be minors. Keep Gemini API outside this deployment and evaluate an audience-compatible provider or a separate eligible deployment before building integrated generation. [Gemini API age requirements](https://ai.google.dev/gemini-api/terms#age-requirements)
+
+For a future eligible deployment using personal Gemini credentials, associate each optional API key with the authenticated user ID. The key originates in Google AI Studio and uses the quota and billing of its associated project. The existing Google sign-in provides account identity. [Gemini API keys](https://ai.google.dev/gemini-api/docs/api-key) · [Gemini API billing](https://ai.google.dev/gemini-api/docs/billing)
+
+Keep stored API keys encrypted server-side and separate from profile responses, application logs and public frontend configuration. Expose only configuration status and allow the credential owner to replace or remove it. Route generation through the server and preserve the application's existing activity permissions. Define prompts and generation behavior when an eligible integration is selected.
+
 ## HTTP contract
 
 Use JSON for request and response bodies. Success responses contain the resource or array directly. Sign-in returns `{ token, user }` and `204` responses have an empty body. List queries with no matching items return `200` and `[]`.

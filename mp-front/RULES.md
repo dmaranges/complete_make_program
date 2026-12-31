@@ -45,6 +45,12 @@ Use the [group details contract](../mp-back/RULES.md#scout-group-hierarchy-and-p
 - Let the active group leader edit or clear only the foundation date of their assigned group. Display the foundation date as read-only for other viewers. In **Manage scout groups**, let administrators update an existing group's official email.
 - When an administrator registers a new group, require a district selection and display its zone with its number so that districts with the same number can be distinguished. Show the registered group with an unset foundation date.
 
+### Optional AI settings
+
+Defer the Profile form until the activity-generation integration has a provider and deployment that permit the intended audience, including protagonists who may be minors. The setting is optional and has no effect on Google sign-in, Profile or activity editing.
+
+For a future eligible integration that uses personal Gemini credentials, ask for one value labeled **Gemini API key**, issued through Google AI Studio. Use the current signed-in account to associate it with the user. Show whether a key is configured and give the user controls to replace or remove it. Keep the field empty by default and send the value to the backend only on explicit submission. [Backend credential requirements](../mp-back/RULES.md#optional-ai-credentials)
+
 ## Global navigation
 
 Use `src/components/NavBar.jsx` on all screens. Keep the header visible at the top and the application title linked to `/`. Use a two-column grid for the main actions on phones and a horizontal layout from the `md:` breakpoint. Mark the active page and use visible focus styles and touch-friendly controls.
