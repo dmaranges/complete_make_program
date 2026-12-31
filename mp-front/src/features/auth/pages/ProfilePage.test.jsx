@@ -17,6 +17,15 @@ const profile = {
   branchId: null,
 };
 const refreshProfile = async () => true;
+const group = {
+  id: "group",
+  name: "Test Scout Group",
+  scoutGroupNumber: 42,
+  districtNumber: 2,
+  zoneName: "Zone 1",
+  officialEmail: "group@example.test",
+  foundingDate: null,
+};
 
 afterEach(() => {
   cleanup();
@@ -31,9 +40,12 @@ test("accepts an addressed invitation and displays the activated role", async ()
     groupName: "Make Program",
     branchName: "Scouts",
   };
-  vi.spyOn(axiosClient, "get").mockImplementation(async (path) => ({
-    data: path.endsWith("/invitations") ? [invitation] : [{ id: "scouts", name: "Scouts" }],
-  }));
+  const responses = {
+    "/users/me/invitations": [invitation],
+    "/users/me/branches": [{ id: "scouts", name: "Scouts" }],
+    "/users/me/group": group,
+  };
+  vi.spyOn(axiosClient, "get").mockImplementation(async (path) => ({ data: responses[path] }));
   const accept = vi.fn();
 
   /**
@@ -60,6 +72,7 @@ test("accepts an addressed invitation and displays the activated role", async ()
   fireEvent.click(button);
   await waitFor(() => expect(accept).toHaveBeenCalledWith("invite"));
   await screen.findByText(labels.noInvitations);
+  await screen.findByText(group.name);
   expect(screen.getByText(labels.roles.EDUCATOR)).toBeTruthy();
   expect(screen.queryByText(labels.manageMembers)).toBeNull();
 });
@@ -68,6 +81,7 @@ test("offers a group leader only the branches returned for their group and promo
   const directory = {
     "/users/me/invitations": [],
     "/users/me/branches": [{ id: "scouts", name: "Scouts" }],
+    "/users/me/group": group,
     "/users": [
       { ...profile, id: "educator", role: "EDUCATOR", branchId: "scouts" },
       { ...profile, id: "protagonist", role: "PROTAGONIST", branchId: "scouts" },
@@ -85,5 +99,6 @@ test("offers a group leader only the branches returned for their group and promo
   await screen.findByRole("heading", { name: labels.manageMembers });
   expect(Array.from(screen.getByLabelText(labels.branch).options, (option) => option.value)).toEqual(["", "scouts"]);
   expect(screen.getAllByRole("button", { name: labels.promote })).toHaveLength(1);
+  expect(screen.getByRole("heading", { name: labels.branchesWithoutLeader })).toBeTruthy();
   expect(screen.queryByText(labels.designate)).toBeNull();
 });

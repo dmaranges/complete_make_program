@@ -51,7 +51,9 @@ export const AuthProvider = ({ children }) => {
   const acceptInvitation = useCallback(async (id) => {
     const current = activeSession.current;
     const { data } = await axiosClient.post("/users/me/invitations/" + id + "/accept");
-    return applyProfile(data, current);
+    const latest = activeSession.current;
+    if (!latest || latest.token !== current?.token) return false;
+    return applyProfile(data, latest);
   }, [applyProfile]);
 
   return (

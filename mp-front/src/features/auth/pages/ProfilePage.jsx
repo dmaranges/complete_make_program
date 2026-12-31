@@ -4,6 +4,7 @@ import axiosClient, { apiErrorText, apiStatus } from "../../../core/api/axiosCli
 import AuthContext from "../../../core/context/AuthContext";
 import { assignmentKey } from "../authSlice";
 import { SubmitButton } from "../../../components/Button";
+import GroupProfile, { GroupDetails, OfficialEmailForm } from "./GroupProfile";
 
 const fieldClass = "mt-1 block min-h-11 w-full rounded-md border border-slate-300 bg-white px-3 py-2 focus-visible:outline-2 focus-visible:outline-blue-600";
 const panelClass = "space-y-4 rounded-xl border border-slate-200 bg-white p-4 md:p-6";
@@ -14,7 +15,7 @@ const actionResult = async (work) => {
     await work();
     return { saved: true };
   } catch (error) {
-    return { error: apiStatus(error) };
+    return { error: apiStatus(error), code: error.response?.data?.code };
   }
 };
 
@@ -25,7 +26,8 @@ const actionResult = async (work) => {
  */
 const ActionResult = ({ result, labels }) => {
   if (result?.error !== undefined) {
-    return <p role="alert" className="text-red-700">{apiErrorText(result.error, labels)}</p>;
+    const message = labels.assignmentErrors?.[result.code] ?? apiErrorText(result.error, labels);
+    return <p role="alert" className="text-red-700">{message}</p>;
   }
   return result?.saved ? <p role="status" className="text-green-800">{labels.saved}</p> : null;
 };
@@ -35,7 +37,7 @@ const ActionResult = ({ result, labels }) => {
  * @param {object} props - Available invitations and the acceptance handler.
  * @returns {import("react").ReactElement}
  */
-const Invitations = ({ invitations, onAccept, labels }) => {
+const Invitations = ({ invitations, onAccept, labels, currentGroupNumber }) => {
   const { acceptInvitation } = use(AuthContext);
   const [result, submit] = useActionState((_, fields) => actionResult(async () => {
     const id = fields.get("invitationId");
@@ -53,6 +55,9 @@ const Invitations = ({ invitations, onAccept, labels }) => {
                 <div>
                   <p className="font-medium">{labels.roles[invitation.role]}</p>
                   <p className="text-slate-600">{invitation.groupName} #{invitation.scoutGroupNumber} · {invitation.branchName}</p>
+                  {currentGroupNumber && currentGroupNumber !== invitation.scoutGroupNumber && (
+                    <p className="text-sm text-slate-700">{labels.transferInvitation}</p>
+                  )}
                 </div>
                 <SubmitButton name="invitationId" value={invitation.id}>{labels.accept}</SubmitButton>
               </li>
@@ -70,14 +75,15 @@ const Invitations = ({ invitations, onAccept, labels }) => {
  * @param {object} props - Localized labels.
  * @returns {import("react").ReactElement}
  */
-const AdminManagement = ({ labels }) => {
+const AdminManagement = ({ labels, language }) => {
   const [directory, setDirectory] = useState(null);
   const [error, setError] = useState(null);
 
   useEffect(() => {
     const controller = new AbortController();
-    axiosClient.get("/admin/groups", { signal: controller.signal })
-      .then(({ data }) => setDirectory(data))
+    const options = { signal: controller.signal };
+    Promise.all([axiosClient.get("/admin/groups", options), axiosClient.get("/admin/districts", options)])
+      .then(([groups, districts]) => setDirectory({ groups: groups.data, districts: districts.data }))
       .catch((failure) => {
         if (!controller.signal.aborted) setError(apiStatus(failure));
       });
@@ -89,9 +95,10 @@ const AdminManagement = ({ labels }) => {
       scoutGroupNumber: Number(fields.get("groupNumber")),
       name: fields.get("groupName"),
       officialEmail: fields.get("officialEmail"),
+      districtId: fields.get("districtId"),
       branches: fields.get("branchNames").split(/\r?\n/).map((name) => name.trim()).filter(Boolean),
     });
-    setDirectory((groups) => [...groups, data]);
+    setDirectory((current) => ({ ...current, groups: [...current.groups, data] }));
   }), null);
 
   const [designation, designate] = useActionState((_, fields) => actionResult(async () => {
@@ -100,6 +107,13 @@ const AdminManagement = ({ labels }) => {
       ...emailOrId(fields.get("recipient").trim()),
     });
   }), null);
+
+  const updateGroup = (updated) => {
+    setDirectory((current) => ({
+      ...current,
+      groups: current.groups.map((group) => group.id === updated.id ? updated : group),
+    }));
+  };
 
   if (error !== null) return <p role="alert" className="text-red-700">{apiErrorText(error, labels)}</p>;
   if (!directory) return <p role="status">{labels.loading}</p>;
@@ -111,18 +125,43 @@ const AdminManagement = ({ labels }) => {
         <label>{labels.groupNumber}<input className={fieldClass} name="groupNumber" type="number" min="1" required /></label>
         <label>{labels.groupName}<input className={fieldClass} name="groupName" maxLength="150" required /></label>
         <label>{labels.officialEmail}<input className={fieldClass} name="officialEmail" type="email" required /></label>
+        <label>{labels.district}
+          <select className={fieldClass} name="districtId" required defaultValue="">
+            <option disabled value="">{labels.select}</option>
+            {directory.districts.map((district) => (
+              <option key={district.districtId} value={district.districtId}>
+                {district.zoneName} · {labels.district} {district.districtNumber}
+              </option>
+            ))}
+          </select>
+        </label>
         <label>{labels.branchNames}<textarea className={fieldClass} name="branchNames" rows="3" required /></label>
-        <div><SubmitButton>{labels.registerGroup}</SubmitButton></div>
+        <div><SubmitButton disabled={!directory.districts.length}>{labels.registerGroup}</SubmitButton></div>
         <ActionResult result={registration} labels={labels} />
       </form>
+      <ul className="space-y-2">
+        {directory.groups.map((group) => (
+          <li key={group.id}>
+            <details className="rounded-md border border-slate-200 px-3">
+              <summary className="min-h-11 cursor-pointer py-3 font-medium">
+                #{group.scoutGroupNumber} · {group.name}
+              </summary>
+              <div className="pb-3">
+                <GroupDetails group={group} labels={labels} language={language} />
+                <OfficialEmailForm group={group} labels={labels} onSaved={updateGroup} />
+              </div>
+            </details>
+          </li>
+        ))}
+      </ul>
       <div className="space-y-3">
         <h3 className="font-semibold">{labels.designate}</h3>
-        {directory.length ? (
+        {directory.groups.length ? (
           <form action={designate} className="grid gap-4 sm:grid-cols-2">
             <label>{labels.groupNumber}
               <select className={fieldClass} name="groupNumber" required defaultValue="">
                 <option disabled value="">{labels.select}</option>
-                {directory.map((group) => <option key={group.id} value={group.scoutGroupNumber}>#{group.scoutGroupNumber} · {group.name}</option>)}
+                {directory.groups.map((group) => <option key={group.id} value={group.scoutGroupNumber}>#{group.scoutGroupNumber} · {group.name}</option>)}
               </select>
             </label>
             <label>{labels.emailOrId}<input className={fieldClass} name="recipient" required /></label>
@@ -177,6 +216,9 @@ const GroupManagement = ({ labels }) => {
   if (error !== null) return <p role="alert" className="text-red-700">{apiErrorText(error, labels)}</p>;
   if (!directory) return <p role="status">{labels.loading}</p>;
 
+  const branchesWithoutLeader = directory.branches.filter((branch) =>
+    !directory.members.some((member) => member.branchId === branch.id && member.role === "BRANCH_LEADER"));
+
   return (
     <section className={panelClass}>
       <h2 className={headingClass}>{labels.manageMembers}</h2>
@@ -203,6 +245,14 @@ const GroupManagement = ({ labels }) => {
         <div><SubmitButton disabled={!directory.branches.length}>{labels.sendInvitation}</SubmitButton></div>
         <ActionResult result={invitation} labels={labels} />
       </form>
+      {branchesWithoutLeader.length > 0 && (
+        <div>
+          <h3 className="font-semibold">{labels.branchesWithoutLeader}</h3>
+          <ul className="list-inside list-disc">
+            {branchesWithoutLeader.map((branch) => <li key={branch.id}>{branch.name}</li>)}
+          </ul>
+        </div>
+      )}
       <h3 className="font-semibold">{labels.currentMembers}</h3>
       {directory.members.length ? (
         <form action={promote}>
@@ -229,8 +279,8 @@ const GroupManagement = ({ labels }) => {
  * @param {object} props - Active role and localized labels.
  * @returns {import("react").ReactElement|null}
  */
-const RoleManagement = ({ role, labels }) => {
-  if (role === "ADMIN") return <AdminManagement labels={labels} />;
+const RoleManagement = ({ role, labels, language }) => {
+  if (role === "ADMIN") return <AdminManagement labels={labels} language={language} />;
   if (role === "GROUP_LEADER") return <GroupManagement labels={labels} />;
   return null;
 };
@@ -240,12 +290,13 @@ const RoleManagement = ({ role, labels }) => {
  * @param {object} props - Localized profile and role-management labels.
  * @returns {import("react").ReactElement}
  */
-const ProfilePage = ({ labels }) => {
+const ProfilePage = ({ labels, language = "en" }) => {
   const { user, refreshProfile } = use(AuthContext);
   const [invitations, setInvitations] = useState(null);
   const [error, setError] = useState(null);
   const [branchName, setBranchName] = useState(null);
   const branchId = user.branchId;
+  const scope = assignmentKey(user);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -280,15 +331,15 @@ const ProfilePage = ({ labels }) => {
         </div>
         <dl className="grid gap-3 sm:grid-cols-3">
           <div><dt className="font-semibold">{labels.role}</dt><dd>{labels.roles[user.role] ?? labels.noRole}</dd></div>
-          {user.scoutGroupNumber && <div><dt className="font-semibold">{labels.groupNumber}</dt><dd>{user.scoutGroupNumber}</dd></div>}
           {branchId && <div><dt className="font-semibold">{labels.branch}</dt><dd>{branchName?.id === branchId ? branchName.name : branchId}</dd></div>}
         </dl>
         {!user.role && <p>{labels.noAssignment} <Link className="font-medium text-blue-700 underline" to="/schedule">{labels.sandbox}</Link>.</p>}
       </section>
-      {invitations && <Invitations invitations={invitations} onAccept={(id) => setInvitations((items) => items.filter((item) => item.id !== id))} labels={labels} />}
+      {user.scoutGroupNumber && <GroupProfile key={scope} canEditFoundingDate={user.role === "GROUP_LEADER"} labels={labels} language={language} />}
+      {invitations && <Invitations invitations={invitations} currentGroupNumber={user.scoutGroupNumber} onAccept={(id) => setInvitations((items) => items.filter((item) => item.id !== id))} labels={labels} />}
       {error !== null && <p role="alert" className="text-red-700">{apiErrorText(error, labels)}</p>}
       {!invitations && error === null && <p role="status">{labels.loading}</p>}
-      {invitations && <RoleManagement key={assignmentKey(user)} role={user.role} labels={labels} />}
+      {invitations && <RoleManagement key={scope} role={user.role} labels={labels} language={language} />}
     </main>
   );
 };

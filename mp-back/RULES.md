@@ -16,7 +16,7 @@ The README describes the backend configuration, bootstrap commands and API workf
 
 | Role | Scope | Permissions |
 | --- | --- | --- |
-| Administrator (`ADMIN`) | Application | Registers official Scout Groups and their corporate accounts and designates group leaders by email address or existing profile for a specific group. The initial administrator is provisioned internally and signs in with Google. |
+| Administrator (`ADMIN`) | Application | Registers official Scout Groups, updates their official email and designates group leaders by email address or existing profile for a specific group. The initial administrator is provisioned internally and signs in with Google. |
 | Group leader (`GROUP_LEADER`) | Own group | Invites educators and protagonists to a specified branch in the group. Manages those scoped role assignments and can designate an educator of the branch as its branch leader. Reads cycles and programs across the group's branches and posts feedback comments on their activities. |
 | Branch leader (`BRANCH_LEADER`) | Assigned branch | Reads cycles, programs and feedback. Creates, edits or deletes cycles. Creates or deletes entire programs and edits their date, emphasis and day goals. Adds, edits or removes activities. |
 | Branch educator (`EDUCATOR`) | Assigned branch | Reads cycles, programs and feedback. Adds, edits or removes activities and edits the program date, emphasis and day goals. |
@@ -28,9 +28,16 @@ Each account can have at most one active role assignment at a time. Administrato
 
 ### Invitations and role changes
 
-Joining as an educator or protagonist requires a group leader invitation. The invitation records the target account, role, group and branch. Deliver it in the application profile after the invitee signs in with Google. The invitee explicitly accepts the invitation before its assignment becomes active. A targeted profile must match the signed-in application user. For an email invitation, match the verified Google email address. Accept an invitation only for its intended account and reuse the same assignment on repeated acceptance. A group leader can use the same flow to change an existing member's branch or role to educator or protagonist within that group. Acceptance replaces the existing branch assignment. Return a conflict if the account already has an incompatible active assignment outside that scope.
+Joining as an educator or protagonist requires a group leader invitation. The invitation records the target account, role, group and branch. Deliver it in the application profile after the invitee signs in with Google. The invitee explicitly accepts the invitation before its assignment becomes active. A targeted profile must match the signed-in application user. For an email invitation, match the verified Google email address. Accept an invitation only for its intended account. A repeated acceptance returns the current assignment. A group leader can use the same flow to change an existing member's branch or role to educator or protagonist within that group.
 
 An administrator directly assigns a group leader to the specified group. For an existing profile, apply the assignment immediately. For an email address without a profile, apply the designation at the first Google sign-in that verifies that email. A group leader directly promotes an active educator in their own group to branch leader for the educator's existing branch. Direct designations and promotions take effect once bound to the account, without an invitation acceptance step. Apply any authorized role change as a replacement of the current assignment.
+
+### Group transfers
+
+- An educator or protagonist can accept an invitation to another group. Apply the destination role, group and branch in one transaction, replacing the origin assignment and its access. An administrator retains their administrative assignment when invited.
+- A branch leader can transfer under the same invitation flow. The leader of the origin group can fill the vacancy by promoting an educator from that branch. If the branch leader's verified email matches the origin group's official email, return `409 OFFICIAL_GROUP_EMAIL` and keep the invitation pending. An administrator updates the official group email before the invited account retries.
+- A group leader can leave their role only when another group leader already has an active assignment in the origin group. That assignment comes from an administrator's designation. Serialize departures from the same group and return `409 GROUP_LEADER_SUCCESSOR_REQUIRED` while the group has no other active leader.
+- Apply these restrictions to direct reassignments and pending designations as well as invitations. A blocked operation preserves the current assignment. A blocked designation at sign-in remains pending while the current account can sign in.
 
 ### Planning and feedback authorization
 
@@ -47,7 +54,7 @@ This hierarchy provides the group relationships needed for future district and z
 - Store the foundation date as a nullable PostgreSQL `DATE` in `founding_date`. A newly registered group starts with `null`. Serialize the date as `foundingDate` using `YYYY-MM-DD` or `null`. Keep `created_at` as the timestamp of registration in the application.
 - Require a district for new groups. Backfill each existing group's district from confirmed information before enforcing `NOT NULL` for the whole table. During that transition, return `null` for a legacy group's district and zone fields while its district is unset. Leave unconfirmed foundation dates unset. [Backfill workflow](Readme.md#scout-group-catalog-and-existing-records)
 
-Group leaders and branch roles can read their assigned group's details. Administrators can read registered groups through the administrative directory. Only the active group leader of the group can set, correct or clear its foundation date. The API resolves the group from the current assignment and validates the role on each write. The remaining group fields are read-only in Profile. Administrators select the district when registering a group.
+Group leaders and branch roles can read their assigned group's details. Administrators can read registered groups through the administrative directory. Only the active group leader of the group can set, correct or clear its foundation date. The API resolves the group from the current assignment and validates the role on each write. Administrators select the district during registration and can update the official email of an existing group.
 
 ## HTTP contract
 
@@ -64,6 +71,7 @@ Use JSON for request and response bodies. Success responses contain the resource
 | `GET /api/v1/admin/districts` | Bearer token | `200` with `ScoutDistrict[]` for an administrator. |
 | `GET /api/v1/admin/groups` | Bearer token | `200` with `ScoutGroupDetails[]` for an administrator. |
 | `POST /api/v1/admin/groups` | `{ scoutGroupNumber, name, officialEmail, districtId, branches }` | `201` with `ScoutGroupDetails` and its registered branches for an administrator. Return `404` for an unknown district. |
+| `PATCH /api/v1/admin/groups/:id/official-email` | `{ officialEmail }` | `200` with the updated `ScoutGroupDetails`. Require `ADMIN`. |
 | `POST /api/v1/admin/group-leaders` | `{ scoutGroupNumber, email }` or `{ scoutGroupNumber, userId }` | `201` with the direct group-leader designation. Requires an administrator. |
 | `POST /api/v1/invitations` | `{ role, branchId, email }` or `{ role, branchId, userId }` | `201` with the pending invitation for the selected branch. Requires a group leader of the branch's group and a target role of `EDUCATOR` or `PROTAGONIST`. |
 | `GET /api/v1/users/me/invitations` | Bearer token | `200` with invitations addressed to the authenticated Google profile. |

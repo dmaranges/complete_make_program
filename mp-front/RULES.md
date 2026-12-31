@@ -34,13 +34,15 @@ Private guards route guests to `/login`. A successful Google sign-in allows user
 - Give the group leader a control in **Profile** to invite educators or protagonists and manage their roles. Require the group leader to select a branch in their own group. Offer direct promotion to branch leader for existing educators of that branch.
 - Show invitations addressed to the user within **Profile** after Google sign-in, with the proposed role, group and branch. Offer explicit acceptance. Refresh the profile and available actions from the API after acceptance.
 - Accounts without an active assignment can use **Profile** and the public sandbox. Access for a new educator or protagonist comes through a group leader invitation. The authorized role manager changes assignments. The account displays the active assignment returned by the API after a direct designation or promotion.
+- For an invitation to another group, explain that acceptance replaces the current assignment. Show any transfer restriction returned by the API and retain the pending invitation. After a transfer, show the destination group and clear cached data from the origin group.
+- In group membership management, identify branches without an active branch leader so the group leader can promote a replacement from that branch. [Transfer rules](../mp-back/RULES.md#group-transfers)
 
 ### Scout group details
 
-This section specifies planned behavior. Use the [group details contract](../mp-back/RULES.md#scout-group-hierarchy-and-profile-data).
+Use the [group details contract](../mp-back/RULES.md#scout-group-hierarchy-and-profile-data).
 
 - In **Profile**, show the assigned scout group's name, official number, official email, district, zone and foundation date for group leaders, branch leaders, educators and protagonists. Show an unset date as **Not provided**. Accounts without a group assignment have no assigned group section.
-- Let the active group leader edit or clear only the foundation date of their assigned group. Show the group details in read-only mode for the other viewers, including administrators viewing existing groups in **Manage scout groups**.
+- Let the active group leader edit or clear only the foundation date of their assigned group. Display the foundation date as read-only for other viewers. In **Manage scout groups**, let administrators update an existing group's official email.
 - When an administrator registers a new group, require a district selection and display its zone with its number so that districts with the same number can be distinguished. Show the registered group with an unset foundation date.
 
 ## Global navigation

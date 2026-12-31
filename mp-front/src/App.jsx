@@ -77,7 +77,7 @@ const App = () => {
           path="/profile"
           element={
             <AuthGuard>
-              <ProfilePage key={user?.id} labels={labels.private} />
+              <ProfilePage key={user?.id} labels={labels.private} language={language} />
             </AuthGuard>
           }
         />

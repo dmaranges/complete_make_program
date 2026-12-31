@@ -8,10 +8,18 @@ const inviteId = "00000000-0000-4000-8000-000000000002";
 const branchId = "00000000-0000-4000-8000-000000000003";
 const groupId = "00000000-0000-4000-8000-000000000004";
 const identity = { id: userId, email: "educator@example.test", fullName: "Educator", avatar: null };
+const originGroupId = "00000000-0000-4000-8000-000000000007";
+const originBranchId = "00000000-0000-4000-8000-000000000008";
+const noAssignment = { role: null, groupId: null, scoutGroupNumber: null, branchId: null };
+const invitedAssignment = { role: "EDUCATOR", groupId, scoutGroupNumber: 1, branchId };
 
-const setup = ({ invite = false, verified = true } = {}) => {
+const setup = ({
+  invite = false, verified = true, initialAssignment = noAssignment,
+  hasSuccessor = false, officialEmail = "group@example.test",
+} = {}) => {
   let accepted = false;
-  const query = jest.fn(async (sql) => {
+  let assignment = initialAssignment;
+  const query = jest.fn(async (sql, values) => {
     if (sql.includes("WHERE google_id =")) {
       return { rows: [{ id: userId }] };
     }
@@ -19,13 +27,20 @@ const setup = ({ invite = false, verified = true } = {}) => {
       return { rowCount: 1, rows: [{ id: userId }] };
     }
     if (sql.includes('u.full_name AS "fullName"')) {
-      const scope = accepted
-        ? { role: "EDUCATOR", groupId, scoutGroupNumber: 1, branchId }
-        : { role: null, groupId: null, scoutGroupNumber: null, branchId: null };
-      return { rows: [{ ...identity, ...scope }] };
+      return { rows: [{ ...identity, ...assignment }] };
     }
     if (sql.includes("FROM invitations") && invite) {
-      return { rows: [{ role: "EDUCATOR", groupId, branchId, acceptedBy: accepted ? userId : null }] };
+      return { rows: [{ ...invitedAssignment, acceptedBy: accepted ? userId : null }] };
+    }
+    if (sql.startsWith("SELECT 1 FROM role_assignments")) {
+      return { rowCount: hasSuccessor ? 1 : 0 };
+    }
+    if (sql.startsWith("SELECT lower(btrim(official_email))")) {
+      return { rows: [{ officialEmail }] };
+    }
+    if (sql.includes("INSERT INTO role_assignments")) {
+      const [, role, assignedGroup, assignedBranch] = values;
+      assignment = { role, groupId: assignedGroup, scoutGroupNumber: 1, branchId: assignedBranch };
     }
     if (sql.startsWith("UPDATE invitations SET accepted_by")) {
       accepted = true;
@@ -86,6 +101,48 @@ test("an unrelated invitation is unavailable to the caller", async () => {
   expect(query.mock.calls.some(([sql]) => sql.includes("INSERT INTO role_assignments"))).toBe(false);
 });
 
+const originAssignment = (role) => ({
+  role, groupId: originGroupId, scoutGroupNumber: 2,
+  branchId: role === "GROUP_LEADER" ? null : originBranchId,
+});
+const acceptPath = "/api/v1/users/me/invitations/" + inviteId + "/accept";
+
+test.each(["EDUCATOR", "PROTAGONIST", "BRANCH_LEADER"])(
+  "accepting an invitation replaces the %s assignment with the destination group's assignment",
+  async (role) => {
+    const { app, token, query } = setup({ invite: true, initialAssignment: originAssignment(role) });
+    const auth = "Bearer " + token;
+    const response = await request(app).post(acceptPath).set("Authorization", auth).expect(200);
+    expect(response.body).toMatchObject({ role: "EDUCATOR", scoutGroupNumber: 1, branchId });
+    expect(query.mock.calls.filter(([sql]) => sql.includes("ON CONFLICT (user_id) DO UPDATE"))
+      .map(([, values]) => values)).toEqual([[userId, "EDUCATOR", groupId, branchId]]);
+    const me = await request(app).get("/api/v1/users/me").set("Authorization", auth).expect(200);
+    expect(me.body).toEqual(response.body);
+  },
+);
+
+test.each([
+  ["GROUP_LEADER", {}, "GROUP_LEADER_SUCCESSOR_REQUIRED"],
+  ["BRANCH_LEADER", { officialEmail: identity.email }, "OFFICIAL_GROUP_EMAIL"],
+  ["ADMIN", {}, "ADMIN_ASSIGNMENT"],
+])("blocks an ineligible %s transfer and leaves the invitation pending", async (role, options, code) => {
+  const { app, token, query } = setup({ invite: true, initialAssignment: originAssignment(role), ...options });
+  const response = await request(app).post(acceptPath).set("Authorization", "Bearer " + token).expect(409);
+  expect(response.body.code).toBe(code);
+  expect(query.mock.calls.some(([sql]) => sql.includes("INSERT INTO role_assignments") ||
+    sql.startsWith("UPDATE invitations SET accepted_by"))).toBe(false);
+});
+
+test("a group leader can transfer when another leader is active in the origin group", async () => {
+  const { app, token, query } = setup({
+    invite: true, initialAssignment: originAssignment("GROUP_LEADER"), hasSuccessor: true,
+  });
+  const response = await request(app).post(acceptPath).set("Authorization", "Bearer " + token).expect(200);
+  expect(response.body).toMatchObject({ role: "EDUCATOR", scoutGroupNumber: 1, branchId });
+  expect(query.mock.calls.find(([sql]) => sql.startsWith("SELECT 1 FROM role_assignments"))?.[1])
+    .toEqual([originGroupId, "GROUP_LEADER", userId]);
+});
+
 const districtId = "00000000-0000-4000-8000-000000000005";
 const zoneId = "00000000-0000-4000-8000-000000000006";
 const territory = { districtId, districtNumber: 1, zoneId, zoneName: "Zone 1" };
@@ -108,10 +165,11 @@ const ownGroupPath = "/api/v1/users/me/group";
 const foundingDatePath = ownGroupPath + "/founding-date";
 const groupsPath = "/api/v1/admin/groups";
 const districtsPath = "/api/v1/admin/districts";
+const officialEmailPath = groupsPath + "/" + groupId + "/official-email";
 
 const setupGroups = (role, { currentRole = role, districtExists = true, assignedTerritory = territory } = {}) => {
   let locked = false;
-  let foundingDate = null;
+  const details = { ...groupDetails, ...assignedTerritory };
   const query = jest.fn(async (sql, values) => {
     if (sql.includes("SELECT id FROM users WHERE id")) {
       locked = true;
@@ -123,11 +181,15 @@ const setupGroups = (role, { currentRole = role, districtExists = true, assigned
       return { rows: [{ ...identity, role: activeRole, groupId: assigned ? groupId : null }] };
     }
     if (sql.startsWith("UPDATE scout_groups SET founding_date")) {
-      foundingDate = values[1];
+      details.foundingDate = values[1];
+      return { rowCount: 1, rows: [] };
+    }
+    if (sql.startsWith("UPDATE scout_groups SET official_email")) {
+      details.officialEmail = values[1];
       return { rowCount: 1, rows: [] };
     }
     if (sql.includes("FROM scout_groups AS g")) {
-      return { rows: [{ ...groupDetails, ...assignedTerritory, foundingDate }] };
+      return { rows: [{ ...details }] };
     }
     if (sql.includes("FROM scout_districts AS d JOIN scout_zones")) {
       return { rows: [territory] };
@@ -241,4 +303,22 @@ test("a group leader cannot access the administrative group and district directo
   await request(app).get(districtsPath).set("Authorization", auth).expect(403);
   await request(app).get(groupsPath).set("Authorization", auth).expect(403);
   await request(app).post(groupsPath).set("Authorization", auth).send(groupPayload).expect(403);
+});
+
+test.each(["GROUP_LEADER", "BRANCH_LEADER", "EDUCATOR", "PROTAGONIST"])(
+  "role %s cannot change a group's official email",
+  async (role) => {
+    const { app, auth } = setupGroups(role);
+    await request(app).patch(officialEmailPath).set("Authorization", auth)
+      .send({ officialEmail: "replacement@example.test" }).expect(403);
+  },
+);
+
+test("an administrator can replace the official email without editing the foundation date", async () => {
+  const { app, auth } = setupGroups("ADMIN");
+  await request(app).patch(officialEmailPath).set("Authorization", auth)
+    .send({ officialEmail: "replacement@example.test", foundingDate: null }).expect(400);
+  const response = await request(app).patch(officialEmailPath).set("Authorization", auth)
+    .send({ officialEmail: " replacement@Example.test " }).expect(200);
+  expect(response.body).toEqual({ ...groupDetails, officialEmail: "replacement@example.test" });
 });

@@ -57,6 +57,12 @@ export const updateGroupFoundingDate = async (db, groupId, foundingDate) => {
   return getGroupDetails(db, groupId);
 };
 
+export const updateGroupOfficialEmail = (pool, groupId, officialEmail) =>
+  withTransaction(pool, async (db) => {
+    await db.query("UPDATE scout_groups SET official_email = $2 WHERE id = $1", [groupId, officialEmail]);
+    return getGroupDetails(db, groupId);
+  });
+
 export const listBranches = async (db, groupId, branchId = null) => {
   const { rows } = await db.query(
     "SELECT id, name FROM scout_branches WHERE scout_group_id = $1 AND ($2::uuid IS NULL OR id = $2) ORDER BY name",

@@ -5,7 +5,7 @@ import {
 } from "../middlewares/generalValidation.js";
 import { requireRole, roles } from "../middlewares/requireStatus.js";
 import {
-  createGroup, getGroupDetails, listBranches, listDistricts, listGroups, updateGroupFoundingDate,
+  createGroup, getGroupDetails, listBranches, listDistricts, listGroups, updateGroupFoundingDate, updateGroupOfficialEmail,
 } from "../models/sql/ScoutGroup.js";
 import {
   acceptInvitation, createInvitation, designateGroupLeader, getLockedUser,
@@ -34,6 +34,7 @@ const groupInput = z.strictObject({
 const foundingDateInput = z.strictObject({
   foundingDate: calendarDate.refine((date) => !date.startsWith("0000-")).nullable(),
 });
+const officialEmailInput = z.strictObject({ officialEmail: emailAddress });
 
 /**
  * Builds the protected profile, group, invitation and role-management handlers.
@@ -69,6 +70,12 @@ export const createUsersController = (pool) => ({
   groups: endpoint((req) => {
     requireRole(req.user, roles.ADMIN);
     return listGroups(pool);
+  }),
+  setOfficialEmail: endpoint((req) => {
+    requireRole(req.user, roles.ADMIN);
+    const { id } = parseInput(targetParams, req.params);
+    const { officialEmail } = parseInput(officialEmailInput, req.body);
+    return updateGroupOfficialEmail(pool, id, officialEmail);
   }),
   districts: endpoint((req) => {
     requireRole(req.user, roles.ADMIN);

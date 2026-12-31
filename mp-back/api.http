@@ -2,6 +2,7 @@
 @googleCredential = replace-with-google-id-token
 @accessToken = replace-with-application-token
 @groupNumber = 901
+@groupId = replace-with-group-uuid
 @districtId = replace-with-district-uuid
 @branchId = replace-with-branch-uuid
 @cycleId = replace-with-cycle-object-id
@@ -41,6 +42,15 @@ Authorization: Bearer {{accessToken}}
 ### List registered groups and their territory as an administrator
 GET {{base}}/api/v1/admin/groups
 Authorization: Bearer {{accessToken}}
+
+### Update a group's official email as an administrator
+PATCH {{base}}/api/v1/admin/groups/{{groupId}}/official-email
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "officialEmail": "office@example.test"
+}
 
 ### Register a group as an administrator
 POST {{base}}/api/v1/admin/groups

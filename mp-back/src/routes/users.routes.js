@@ -22,5 +22,6 @@ export const createUsersRouter = (pool) => {
   router.get("/admin/districts", users.districts);
   router.get("/admin/groups", users.groups);
   router.post("/admin/groups", users.registerGroup);
+  router.patch("/admin/groups/:id/official-email", users.setOfficialEmail);
   return router;
 };

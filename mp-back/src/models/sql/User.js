@@ -44,6 +44,49 @@ const setAssignment = (db, id, role, groupId = null, branchId = null) =>
     [id, role, groupId, branchId],
   );
 
+const groupLeaderDepartureConflict = async (db, user) => {
+  // Serialize departures so two leaders cannot leave the group without an active leader.
+  await lockTransactionKey(db, "identity:group-leadership:" + user.groupId);
+  const { rowCount } = await db.query(
+    "SELECT 1 FROM role_assignments WHERE scout_group_id = $1 AND role = $2 AND user_id <> $3 LIMIT 1",
+    [user.groupId, roles.GROUP_LEADER, user.id],
+  );
+  if (rowCount === 0) {
+    return new HttpError(409, "GROUP_LEADER_SUCCESSOR_REQUIRED", "The group needs another active group leader.");
+  }
+  return null;
+};
+
+const branchLeaderTransferConflict = async (db, user) => {
+  const { rows: [group] } = await db.query(
+    'SELECT lower(btrim(official_email)) AS "officialEmail" FROM scout_groups WHERE id = $1 FOR SHARE',
+    [user.groupId],
+  );
+  if (group?.officialEmail === user.email) {
+    return new HttpError(409, "OFFICIAL_GROUP_EMAIL", "An administrator must update the official group email before the transfer.");
+  }
+  return null;
+};
+
+const assignmentConflict = async (db, user, role, groupId) => {
+  if (user.role === roles.ADMIN && role !== roles.ADMIN) {
+    return new HttpError(409, "ADMIN_ASSIGNMENT", "An administrator cannot be reassigned by this operation.");
+  }
+  if (user.role === roles.GROUP_LEADER && (role !== roles.GROUP_LEADER || groupId !== user.groupId)) {
+    return groupLeaderDepartureConflict(db, user);
+  }
+  if (user.role === roles.BRANCH_LEADER && groupId && groupId !== user.groupId) {
+    return branchLeaderTransferConflict(db, user);
+  }
+  return null;
+};
+
+const changeAssignment = async (db, user, role, groupId = null, branchId = null) => {
+  const conflict = await assignmentConflict(db, user, role, groupId);
+  if (conflict) throw conflict;
+  await setAssignment(db, user.id, role, groupId, branchId);
+};
+
 const identityConflict = () =>
   new HttpError(409, "IDENTITY_CONFLICT", "This email is associated with a different profile.");
 
@@ -77,13 +120,16 @@ export const signInProfile = async (pool, identity) => {
   try {
     return await withTransaction(pool, async (db) => {
       const id = await saveGoogleIdentity(db, identity);
+      const user = await getSessionUser(db, id);
       const { rows: [designation] } = await db.query(
-        'DELETE FROM group_leader_designations WHERE email = $1 RETURNING scout_group_id AS "groupId"',
+        'SELECT scout_group_id AS "groupId" FROM group_leader_designations WHERE email = $1 FOR UPDATE',
         [identity.email],
       );
-      if (designation) {
-        await setAssignment(db, id, roles.GROUP_LEADER, designation.groupId);
+      if (!designation || await assignmentConflict(db, user, roles.GROUP_LEADER, designation.groupId)) {
+        return user;
       }
+      await setAssignment(db, id, roles.GROUP_LEADER, designation.groupId);
+      await db.query("DELETE FROM group_leader_designations WHERE email = $1", [identity.email]);
       return getSessionUser(db, id);
     });
   } catch (error) {
@@ -102,7 +148,7 @@ export const provisionAdministrator = (pool, email) =>
       [randomUUID(), email],
     );
     await db.query("DELETE FROM group_leader_designations WHERE email = $1", [email]);
-    await setAssignment(db, user.id, roles.ADMIN);
+    await changeAssignment(db, await getSessionUser(db, user.id), roles.ADMIN);
     return user.id;
   });
 
@@ -131,10 +177,7 @@ export const designateGroupLeader = (pool, actorId, input) =>
       );
       return { email: input.email, role: roles.GROUP_LEADER, scoutGroupNumber: group.scoutGroupNumber };
     }
-    if (target.role === roles.ADMIN) {
-      throw new HttpError(409, "ADMIN_ASSIGNMENT", "An administrator cannot be reassigned by this operation.");
-    }
-    await setAssignment(db, target.id, roles.GROUP_LEADER, group.id);
+    await changeAssignment(db, target, roles.GROUP_LEADER, group.id);
     return toSessionProfile(await getSessionUser(db, target.id));
   });
 
@@ -154,7 +197,7 @@ export const promoteBranchLeader = (pool, actorId, targetId) =>
       return toSessionProfile(target);
     }
     requireRole(target, roles.EDUCATOR);
-    await setAssignment(db, target.id, roles.BRANCH_LEADER, target.groupId, target.branchId);
+    await changeAssignment(db, target, roles.BRANCH_LEADER, target.groupId, target.branchId);
     return toSessionProfile(await getSessionUser(db, targetId));
   });
 
@@ -213,11 +256,7 @@ export const acceptInvitation = (pool, userId, invitationId) =>
     if (invitation.acceptedBy) {
       return toSessionProfile(user);
     }
-    if (user.role && (user.groupId !== invitation.groupId || !user.branchId)) {
-      throw new HttpError(409, "ROLE_CONFLICT", "The invitation conflicts with your current role.");
-    }
-
-    await setAssignment(db, userId, invitation.role, invitation.groupId, invitation.branchId);
+    await changeAssignment(db, user, invitation.role, invitation.groupId, invitation.branchId);
     await db.query("UPDATE invitations SET accepted_by = $2, accepted_at = now() WHERE id = $1",
       [invitationId, userId]);
     return toSessionProfile(await getSessionUser(db, userId));
