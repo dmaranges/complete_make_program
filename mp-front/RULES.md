@@ -83,6 +83,8 @@ Keep the active form draft local so typing does not re-render the parent table. 
 
 Show cycle creation, editing and removal and program creation and removal to the leader of the assigned branch. Branch leaders and educators can add, edit or remove activities and edit program dates, emphasis and goals within that branch. Use the specific API capabilities to determine which controls are available for each resource.
 
+When cycle deletion returns `CYCLE_HAS_SCHEDULES`, show a localized message explaining that the associated programs must be deleted first.
+
 Keep PDF generation in the browser for the sandbox, the schedule summary list and the schedule editor. Render user-entered content as text in the printable document. The exact print layout is open.
 
 ## Public sandbox activity grid

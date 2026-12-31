@@ -128,6 +128,7 @@ export const translations = {
         403: "You don’t have permission to access or change this resource.",
         404: "This resource was not found.",
         409: "This change conflicts with an existing record or assignment.",
+        CYCLE_HAS_SCHEDULES: "To delete this cycle, first delete its associated programs.",
         default: "The request failed. Try again.",
       },
       fields: {
@@ -319,6 +320,7 @@ export const translations = {
         403: "No tienes permiso para acceder a este recurso o modificarlo.",
         404: "No se encontró este recurso.",
         409: "Este cambio entra en conflicto con un registro o una asignación existente.",
+        CYCLE_HAS_SCHEDULES: "Para eliminar este ciclo, primero elimina los programas asociados.",
         default: "No se pudo completar la solicitud. Inténtalo de nuevo.",
       },
       fields: {

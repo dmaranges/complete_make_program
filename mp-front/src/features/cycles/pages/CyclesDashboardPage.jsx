@@ -75,7 +75,8 @@ const CyclesDashboardPage = ({ labels }) => {
       dispatch(removeCycle({ scope, revision, id }));
       setEditing((current) => current?.id === id ? null : current);
     } catch (failure) {
-      setError(apiStatus(failure));
+      const code = failure.response?.data?.code;
+      setError(code === "CYCLE_HAS_SCHEDULES" ? code : apiStatus(failure));
     }
   };
 
