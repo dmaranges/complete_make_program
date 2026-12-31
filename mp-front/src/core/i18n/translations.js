@@ -7,6 +7,18 @@ export const scoutBranches = {
 
 export const translations = {
   en: {
+    programLinks: {
+      heading: "Links",
+      empty: "No links added.",
+      address: "Link URL",
+      type: "Link type",
+      auto: "Auto (link, video or image)",
+      image: "Image",
+      invalid: "Enter an HTTP or HTTPS URL without a username or password.",
+      add: "Add link",
+      open: "Open link",
+      remove: "Remove",
+    },
     navigation: {
       main: "Main navigation",
       newActivity: "New Activity",
@@ -199,6 +211,18 @@ export const translations = {
     },
   },
   es: {
+    programLinks: {
+      heading: "Enlaces",
+      empty: "No se agregaron enlaces.",
+      address: "URL del enlace",
+      type: "Tipo de enlace",
+      auto: "Automático (enlace, video o imagen)",
+      image: "Imagen",
+      invalid: "Ingresa una URL HTTP o HTTPS sin usuario ni contraseña.",
+      add: "Añadir enlace",
+      open: "Abrir enlace",
+      remove: "Quitar",
+    },
     navigation: {
       main: "Navegación principal",
       newActivity: "Nueva actividad",

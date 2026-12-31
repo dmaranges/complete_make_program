@@ -4,7 +4,9 @@ import { v4 as uuid } from "uuid";
 import axiosClient, { apiErrorText, apiStatus } from "../../../core/api/axiosClient";
 import { useAppDispatch, useAppSelector } from "../../../store/hooks";
 import Button, { SubmitButton } from "../../../components/Button";
+import ProgramLinks from "../../../components/ProgramLinks";
 import { exportPDFSchedule } from "../../../utils/pdfExporter";
+import { isInvalidProgramLink, programLinksForSave } from "../../../utils/programLinks";
 import { activityFields, fetchScheduleDetail, removeSchedule, saveSchedule, scheduleQueryKey } from "../schedulesSlice";
 import ActivitiesTable from "../components/ActivitiesTable";
 import ActivityDetailForm from "../components/ActivityDetailForm";
@@ -108,6 +110,8 @@ const ScheduleEditor = ({ schedule, labels, language }) => {
   const [editorVersion, setEditorVersion] = useState(0);
   const latestActivity = useRef(null);
   const { capabilities } = schedule;
+  const links = draft.links ?? [];
+  const hasInvalidLinks = links.some(isInvalidProgramLink);
   const cyclePath = "/cycles/" + schedule.cycleId + "/schedules";
   const url = "/schedules/" + encodeURIComponent(schedule.id);
   const canSave = ["editProgram", "addActivity", "editActivity", "removeActivity"]
@@ -143,10 +147,12 @@ const ScheduleEditor = ({ schedule, labels, language }) => {
     date: draft.date,
     emphasis: draft.emphasis,
     dayGoals: draft.dayGoals.map((goal) => goal.trim()).filter(Boolean),
+    links: programLinksForSave(links),
     activities: withLatestActivity(draft.activities, latestActivity.current).map(activityPayload),
   });
 
   const [saveState, save, saving] = useActionState(async () => {
+    if (hasInvalidLinks) return null;
     const payload = preparePayload();
     if (!payload.activities.every(validActivity)) return { message: "invalidActivity" };
 
@@ -187,7 +193,7 @@ const ScheduleEditor = ({ schedule, labels, language }) => {
     <div className="space-y-5">
       <header className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-3xl font-bold text-slate-900">{labels.program}</h1>
-        <Button variant="secondary" disabled={!draft.date} onClick={exportProgram}>{labels.export}</Button>
+        <Button variant="secondary" disabled={!draft.date || hasInvalidLinks} onClick={exportProgram}>{labels.export}</Button>
       </header>
       <form action={save}>
         <fieldset disabled={saving || deleting} className="min-w-0 space-y-5">
@@ -202,6 +208,9 @@ const ScheduleEditor = ({ schedule, labels, language }) => {
             </div>
             <h2 className={headingClass}>{labels.goals}</h2>
             <GoalsList goals={draft.dayGoals} editable={capabilities.editProgram} onChange={(goals) => setMetadata("dayGoals", goals)} labels={labels} />
+          </section>
+          <section className={panelClass}>
+            <ProgramLinks links={links} editable={capabilities.editProgram} onChange={(items) => setMetadata("links", items)} language={language} />
           </section>
           <section className={panelClass}>
             <h2 className={headingClass}>{labels.activities}</h2>
@@ -221,7 +230,7 @@ const ScheduleEditor = ({ schedule, labels, language }) => {
               />
             </section>
           )}
-          {canSave && <SubmitButton>{labels.save}</SubmitButton>}
+          {canSave && <SubmitButton disabled={hasInvalidLinks}>{labels.save}</SubmitButton>}
         </fieldset>
         <SaveResult state={saveState} labels={labels} />
       </form>

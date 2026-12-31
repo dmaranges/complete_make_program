@@ -1,5 +1,6 @@
 import { scoutBranches, translations } from "../core/i18n/translations.js";
 import { activityTypeRules, resolveActivityType } from "../features/sandbox/activityTypes.js";
+import { isProgramImageLink, parseProgramLinkUrl } from "./programLinks.js";
 
 const htmlEntities = {
   "&": "&amp;",
@@ -104,6 +105,33 @@ const renderActivityDetails = (activities, labels, includeActivityType) =>
     ? `<h2>${labels.print.details}</h2>${activities.map((activity) => renderActivityDetail(activity, labels, includeActivityType)).join("")}`
     : "";
 
+const renderProgramLinks = (links, label) => {
+  const items = links.map(({ url, type }) => {
+    const target = parseProgramLinkUrl(url);
+    if (!target) return "";
+    const imageClass = isProgramImageLink(target, type) ? ' class="print-image-link"' : "";
+    return `<li><a${imageClass} href="${escapeHtml(target.href)}" target="_blank" rel="noreferrer">${escapeHtml(url)}</a></li>`;
+  }).join("");
+  return items ? `<h2>${label}</h2><ul class="program-links">${items}</ul>` : "";
+};
+
+const appendPrintImage = async (link) => {
+  const image = link.ownerDocument.createElement("img");
+  image.alt = "";
+  image.referrerPolicy = "no-referrer";
+  image.src = link.href;
+
+  let timer;
+  const timeout = new Promise((resolve) => { timer = setTimeout(() => resolve(false), 5000); });
+  const decoded = await Promise.race([image.decode().then(() => true, () => false), timeout]);
+  clearTimeout(timer);
+  if (decoded) {
+    link.after(image);
+  } else {
+    image.removeAttribute("src");
+  }
+};
+
 const printDocument = (title, locale, content) => {
   const printWindow = window.open("", "", "width=800,height=600");
 
@@ -128,6 +156,8 @@ const printDocument = (title, locale, content) => {
           .activity-detail { margin-top: 20px; padding: 15px; border: 1px solid #ddd; border-radius: 5px; }
           .detail-label { font-weight: bold; color: #1e40af; margin-top: 10px; }
           .detail-value { margin-left: 10px; white-space: pre-wrap; overflow-wrap: anywhere; }
+          .program-links li { break-inside: avoid; margin-block: 8px; overflow-wrap: anywhere; }
+          .program-links img { display: block; width: auto; height: auto; max-width: min(100%, 80mm); max-height: 55mm; margin-top: 4px; }
         </style>
       </head>
       <body>
@@ -138,14 +168,21 @@ const printDocument = (title, locale, content) => {
 
   printWindow.document.write(htmlContent);
   printWindow.document.close();
-  printWindow.print();
+  const images = Array.from(printWindow.document.querySelectorAll(".print-image-link"));
+  if (images.length === 0) {
+    printWindow.print();
+    return;
+  }
+  void Promise.all(images.map(appendPrintImage)).then(() => {
+    if (!printWindow.closed) printWindow.print();
+  });
 };
 
 const formatCalendarDay = (date, locale) =>
   date ? new Date(date).toLocaleDateString(locale, { timeZone: "UTC" }) : "";
 
 export const exportPDFSchedule = (schedule, language = "en", { includeActivityType = true } = {}) => {
-  const { date, emphasis, dayGoals = [], activities = [] } = schedule;
+  const { date, emphasis, dayGoals = [], links = [], activities = [] } = schedule;
   const locale = language === "es" ? "es" : "en";
   const labels = translations[locale].sandbox;
   printDocument(labels.print.title, locale, `
@@ -156,6 +193,7 @@ export const exportPDFSchedule = (schedule, language = "en", { includeActivityTy
     ${renderTimetable(activities, labels)}
     ${renderGoals(dayGoals, labels.goals)}
     ${renderActivityDetails(activities, labels, includeActivityType)}
+    ${renderProgramLinks(links, translations[locale].programLinks.heading)}
   `);
 };
 

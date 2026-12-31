@@ -101,6 +101,7 @@ export const scheduleDetail = (schedule, user, cycle) => {
     emphasis: schedule.emphasis ?? "",
     dayGoals: dayGoalDetails.map(({ text }) => text),
     dayGoalDetails,
+    links: schedule.links ?? [],
     activities: schedule.activities,
     capabilities: scheduleCapabilities(user),
   };

@@ -74,6 +74,7 @@ Use the canonical `ScheduleDetail` and `Activity` field names from the [API cont
 | Area | Behavior |
 | --- | --- |
 | `GoalsList` | Render `dayGoals` as editable text rows with add and remove controls. A new row starts empty. Omit empty draft goals when preparing the save payload. |
+| `ProgramLinks` | Show the program's optional links. Only users with the `editProgram` capability can add, edit or remove them. |
 | `ActivitiesTable` | Render a chronological table with start time, end time, title, responsible person and permitted actions. Add activities with a stable client-generated ID and empty editable fields. Select an activity by ID to view or edit it. |
 | `ActivityDetailForm` | Show the selected activity in read-only mode or enable permitted edits. Bind inputs to the corresponding `Activity` fields. |
 | Feedback | For the planned program-level flow, offer a single feedback section in the program detail. Let group leaders post within their group and display feedback to authorized readers, including protagonists of the program's branch. |
@@ -81,11 +82,17 @@ Use the canonical `ScheduleDetail` and `Activity` field names from the [API cont
 
 Keep the active form draft local so typing does not re-render the parent table. Synchronize the activity on blur or after 1000 ms of inactivity. When switching activity or initiating Save, consolidate pending input first and prevent stale timers from applying it to the wrong draft. Submit authorized writes only on explicit Save and validate against the API contract. Use the returned detail on success and retain the draft on failure. A read-only user can view and export the detail.
 
-Show cycle creation, editing and removal and program creation and removal to the leader of the assigned branch. Branch leaders and educators can add, edit or remove activities and edit program dates, emphasis and goals within that branch. Use the specific API capabilities to determine which controls are available for each resource.
+Show cycle creation, editing and removal and program creation and removal to the leader of the assigned branch. Branch leaders and educators can add, edit or remove activities and edit program dates, emphasis, goals and links within that branch. Use the specific API capabilities to determine which controls are available for each resource.
 
 When cycle deletion returns `CYCLE_HAS_SCHEDULES`, show a localized message explaining that the associated programs must be deleted first.
 
-Keep PDF generation in the browser for the sandbox, the schedule summary list and the schedule editor. Render user-entered content as text in the printable document. The exact print layout is open.
+Keep PDF generation in the browser for the sandbox, the schedule summary list and the schedule editor. Escape all user-entered text and validate URLs before using them in the print document.
+
+### Program links and PDF
+
+- Provide localized controls for editable HTTP or HTTPS links, including videos and direct images. Omit blank rows. Show an inline error for invalid addresses and prevent saving or exporting until corrected. The private editor saves links with the other program metadata. The sandbox keeps them in its local draft.
+- List the links after the activity details in a program PDF. Include each URL as a clickable link. In automatic mode, recognize common image extensions in the URL path, including when the URL has query parameters. An editor can select **Image** for a direct image URL without an extension.
+- Load eligible images in the browser when exporting. Give them up to five seconds to load and decode. Retain the clickable URL if a preview is unavailable. Fit images within the printable width and an 80 mm by 55 mm box using the print document's CSS. Preserve proportions and keep smaller images at their natural size.
 
 ### Concurrent activity editing
 
@@ -119,7 +126,7 @@ Choose the cycle-wide usage display before implementing it. Each option uses the
 - Once an activity exists, show a table with start time, activity name, responsible person and actions, in that order. Show the localized type below the activity name. Put **Edit** and **Remove** in the actions column and **Add Activity** below the table. Keep all four columns available with horizontal scrolling on narrow screens.
 - Show activities by ascending start time in the grid and in the PDF, including its activity details. Refresh the order after adding an activity or saving a change to its start time. Break ties by creation order.
 - Save new activities to local state using their generated IDs and remove rows from that local state. **Save Activity** updates the same row by ID. **Cancel** discards changes made in the editor. Preserve previously saved values for fields hidden by a type change so they are available if the user switches back. Export the localized type and the details that apply to that type.
-- Show day goals and the browser PDF export once the draft contains an activity. Retain goals in local state if all activities are removed, and show them again when an activity is added.
+- Show day goals, program links and the browser PDF export once the draft contains an activity. Retain goals and links in local state if all activities are removed, and show them again when an activity is added.
 - Show the activity date and optional emphasis above the grid once the draft contains an activity. The date is the calendar day on which the program takes place. The emphasis is a short title for the program. Require a valid activity date for PDF export.
 - Print the activity date and emphasis above the timetable, followed by day goals and then individual activity details. Format the activity date in the selected language and preserve its calendar day across time zones.
 

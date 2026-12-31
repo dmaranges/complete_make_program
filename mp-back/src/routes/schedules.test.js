@@ -16,9 +16,9 @@ const schedulePath = schedulesPath + "/" + scheduleId;
 const commentsPath = schedulePath + "/activities/opening/comments";
 
 const setup = ({
-  role = "PROTAGONIST", branch = branchId, group = 1, dayGoals = [], activities = [{ id: "opening" }],
+  role = "PROTAGONIST", branch = branchId, group = 1, dayGoals = [], links, activities = [{ id: "opening" }],
 } = {}) => {
-  let schedule = { _id: scheduleId, cycleId, scoutGroupNumber: 1, date: "2027-01-16", dayGoals, activities };
+  let schedule = { _id: scheduleId, cycleId, scoutGroupNumber: 1, date: "2027-01-16", dayGoals, links, activities };
   const cycle = {
     _id: cycleId, scoutGroupNumber: 1, branchId, startDate: "2027-01-01", endDate: "2027-03-31",
     cycleObjectives: [{ id: objectiveId, text: "Work together" }],
@@ -87,6 +87,36 @@ test("a group leader cannot comment on activities in another group", async () =>
 
 const savedGoal = { text: "Work together in pairs", cycleObjectiveId: objectiveId };
 const saveFields = { date: "2027-01-16", activities: [] };
+const imageLink = { url: "https://example.com/photo.png", type: "image" };
+
+test("a program editor can update, preserve on omission, and clear links", async () => {
+  const { app, token } = setup({ role: "EDUCATOR", activities: [] });
+  const authorization = "Bearer " + token;
+  const body = { ...saveFields, dayGoals: [] };
+  const update = (payload) => request(app).put(schedulePath).set("Authorization", authorization)
+    .send(payload).expect(200);
+
+  expect((await update({ ...body, links: [imageLink] })).body.links).toEqual([imageLink]);
+  expect((await update(body)).body.links).toEqual([imageLink]);
+  expect((await update({ ...body, links: [] })).body.links).toEqual([]);
+});
+
+test("a protagonist can read program links and cannot clear them", async () => {
+  const { app, token, updateSchedule } = setup({ links: [imageLink], activities: [] });
+  const authorization = "Bearer " + token;
+  const detail = await request(app).get(schedulePath).set("Authorization", authorization).expect(200);
+  expect(detail.body.links).toEqual([imageLink]);
+  await request(app).put(schedulePath).set("Authorization", authorization)
+    .send({ ...saveFields, dayGoals: [], links: [] }).expect(403);
+  expect(updateSchedule).not.toHaveBeenCalled();
+});
+
+test("program links reject addresses outside HTTP and HTTPS", async () => {
+  const { app, token, updateSchedule } = setup({ role: "EDUCATOR", activities: [] });
+  await request(app).put(schedulePath).set("Authorization", "Bearer " + token)
+    .send({ ...saveFields, dayGoals: [], links: [{ url: "javascript:alert(1)", type: "auto" }] }).expect(400);
+  expect(updateSchedule).not.toHaveBeenCalled();
+});
 
 test("existing text goals remain compatible and have no cycle objective reference", async () => {
   const { app, token } = setup({ dayGoals: ["Free goal"] });

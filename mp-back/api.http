@@ -152,6 +152,10 @@ Content-Type: application/json
     { "text": "Practice teamwork in pairs", "cycleObjectiveId": "{{cycleObjectiveId}}" },
     { "text": "Review the safety checklist" }
   ],
+  "links": [
+    { "url": "https://example.com/photo.png", "type": "auto" },
+    { "url": "https://example.com/video", "type": "auto" }
+  ],
   "activities": [
     {
       "id": "opening",

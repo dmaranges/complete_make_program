@@ -99,14 +99,14 @@ Use JSON for request and response bodies. Success responses contain the resource
 | `GET /api/v1/cycles/:id/objective-usage` | Cycle ID | `200` with `CycleObjectiveUsage[]` within the caller's planning scope. |
 | `DELETE /api/v1/cycles/:id` | Cycle ID | `204` for a branch leader of that cycle's branch. Return `409` while the cycle has schedules, pending a product decision on deletion with dependents. |
 | `GET /api/v1/schedules?cycleId=:cycleId` | Required parent cycle ID | `200` with `ScheduleSummary[]` within the caller's authorized scope for the cycle. |
-| `POST /api/v1/schedules` | `{ cycleId, date, emphasis, dayGoals }` | `201` with the new `ScheduleDetail` for a leader of the parent cycle's branch. |
+| `POST /api/v1/schedules` | `{ cycleId, date, emphasis, dayGoals, links? }` | `201` with the new `ScheduleDetail` for a leader of the parent cycle's branch. |
 | `GET /api/v1/schedules/:id` | Schedule ID | `200` with `ScheduleDetail` within the caller's authorized group and branch scope. |
-| `PUT /api/v1/schedules/:id` | `{ date, emphasis, dayGoals, activities }` | `200` with the updated `ScheduleDetail` when all changed fields and activity mutations are permitted for the caller's role in that branch. The schedule's identity and parent cycle are preserved. |
+| `PUT /api/v1/schedules/:id` | `{ date, emphasis, dayGoals, links?, activities }` | `200` with the updated `ScheduleDetail` when all changed fields and activity mutations are permitted for the caller's role in that branch. The schedule's identity and parent cycle are preserved. |
 | `DELETE /api/v1/schedules/:id` | Schedule ID | `204` for a leader of the parent cycle's branch. |
 | `GET /api/v1/schedules/:id/activities/:activityId/comments` | Schedule and activity IDs | Current activity-level route until the program feedback transition. Returns `200` with feedback within the caller's group or branch scope. |
 | `POST /api/v1/schedules/:id/activities/:activityId/comments` | `{ body }` | Current activity-level route until the program feedback transition. Returns `201` with the created feedback for a leader of the parent cycle's group. |
 
-Authorize activity changes independently from changes to program metadata. Branch leaders and branch educators may edit the date, emphasis and day goals within their assigned branch. Check the permission for every change in a program update before writing any changes.
+Authorize activity changes independently from changes to program metadata. Branch leaders and branch educators may edit the date, emphasis, day goals and links within their assigned branch. Check the permission for every change in a program update before writing any changes.
 
 Handle invalid payloads, unknown fields in writes and malformed IDs with `400`. Use `401` for invalid or missing credentials, `403` for a valid session without the required active role or scope, `404` for a missing resource, and `409` for state conflicts. Return a consistent `{ code, message }` JSON error and omit internal details. Configure appropriate payload limits, CORS, Helmet and rate limits. Use a final Express error handler and forward errors from code that Express cannot catch automatically.
 
@@ -121,13 +121,15 @@ Handle invalid payloads, unknown fields in writes and malformed IDs with `400`. 
 | `CycleObjective` | Stable UUID `id` and nonblank `text`. |
 | `CycleObjectiveUsage` | `cycleObjectiveId`, `programCount` and `programs`, each with `id`, `date` and `emphasis`. Includes unused objectives with a count of zero. |
 | `ScheduleSummary` | `id` and `cycleId` (MongoDB ObjectIds serialized as strings), `date`, `isOutsideCycleRange` (boolean) and `activityCount` (non-negative integer). |
-| `ScheduleDetail` | `id`, `cycleId`, `date`, `isOutsideCycleRange`, `emphasis`, `dayGoals` (plain-text array for existing clients), `dayGoalDetails` (array of `DayGoal`), `activities` (array of `Activity`), and capabilities computed for the requester. Distinguish activity creation, editing, removal, program metadata changes and feedback. |
+| `ScheduleDetail` | `id`, `cycleId`, `date`, `isOutsideCycleRange`, `emphasis`, `dayGoals` (plain-text array for existing clients), `dayGoalDetails` (array of `DayGoal`), `links` (array of `ProgramLink`), `activities` (array of `Activity`), and capabilities computed for the requester. Distinguish activity creation, editing, removal, program metadata changes and feedback. |
 | `DayGoal` | Nonblank `text` and `cycleObjectiveId` (UUID or `null`). |
+| `ProgramLink` | Absolute HTTP or HTTPS `url` of up to 4096 characters without credentials and `type` of `auto` or `image`. |
 | `Activity` | `id`, `startTime`, `endTime`, `title`, `responsible`, `objectives`, `location`, `materials`, `development`, `closure`, `resources`, `summary`. All fields are strings. IDs are stable and unique within the schedule. |
 | Activity feedback (current) | `id`, `scheduleId`, `activityId`, `authorUserId`, `body` and `createdAt`. The server assigns the author and validates the activity in its schedule. See the [planned program feedback contract](#program-feedback-ownership). |
 
 - Use `YYYY-MM-DD` for calendar dates and `HH:MM` for activity times. A cycle's `endDate` must be on or after its `startDate`. An activity has a nonblank title and an end time after its start time within the same day. Descriptive activity fields can be empty strings.
 - Require a positive integer `scoutGroupNumber` when supplied and a registered `branchId` within the caller's authorized scope on writes that target a branch. Require a nonblank `cycleName`. `dayGoals` and `activities` can be empty arrays. Each submitted item in `dayGoals` can be plain text or a `DayGoal` with an optional `cycleObjectiveId`.
+- Accept up to 20 links per program. An omitted list defaults to empty on creation and preserves saved links on update. An explicit empty list clears them. Return an empty list for older programs without links. Store only URLs and their type. The browser loads previews during PDF export.
 - Serialize resource `_id` as `id` at the HTTP boundary. Generate resource IDs and ownership server-side. Accept client-generated stable activity IDs so editing and retrying a save do not duplicate activities.
 
 ### Concurrent activity editing
@@ -162,7 +164,7 @@ Use PostgreSQL for identity, role assignments and invitations and MongoDB for pl
 | MongoDB collection | Fields |
 | --- | --- |
 | `cycles` | `_id` ObjectId, `scoutGroupNumber` integer, `branchId` SQL UUID string, `createdByUserId` SQL UUID string for provenance, `branchName`, `cycleName`, `startDate`, `endDate`, `status`, embedded `cycleObjectives` and `createdAt`. |
-| `schedules` | `_id` ObjectId, `cycleId` ObjectId, `scoutGroupNumber` integer, `date`, `emphasis`, embedded `dayGoals` and `activities`, and `createdAt`. Existing day goals can be stored as strings. New saves store goal details. |
+| `schedules` | `_id` ObjectId, `cycleId` ObjectId, `scoutGroupNumber` integer, `date`, `emphasis`, embedded `dayGoals`, `links` and `activities`, and `createdAt`. Existing day goals can be stored as strings. New saves store goal details. |
 | `activityComments` | `_id` ObjectId, `scheduleId` ObjectId, `activityId` string, `authorUserId` SQL UUID string, `body`, `createdAt`. |
 
 Persist program dates consistently with the calendar-date contract and store `createdAt` as a timestamp. Validate that each schedule and its parent cycle share a group, and use the parent's branch for access. In MongoDB store only the identifiers needed for scoping, parent lookup and ownership. Resolve the current role and scope in SQL and query MongoDB with that authorization context, without cross-database joins or replicated user profiles. Any future official group-number rename requires a separate authorization decision and a coordinated migration that preserves isolation in both document collections.

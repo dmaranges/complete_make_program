@@ -1,5 +1,6 @@
 import { useId, useRef, useState } from "react";
 import Button from "../../../components/Button";
+import ProgramLinks from "../../../components/ProgramLinks";
 import Table from "../../../components/Table";
 import { resolveActivityType } from "../activityTypes";
 import BlankCanvasForm from "../components/BlankCanvasForm";
@@ -11,6 +12,7 @@ const exportInputClasses =
 const SandboxPage = ({ language, labels }) => {
   const [activities, setActivities] = useState([]);
   const [goals, setGoals] = useState([]);
+  const [links, setLinks] = useState([]);
   const [editingId, setEditingId] = useState(null);
   const activityForm = useRef(null);
   const editButton = useRef(null);
@@ -210,7 +212,11 @@ const SandboxPage = ({ language, labels }) => {
             />
           </div>
 
-          <div className="h-fit rounded-lg bg-white p-4 shadow-md md:p-6">
+          <section className="rounded-lg bg-white p-4 shadow-md md:p-6 lg:col-span-2">
+            <ProgramLinks links={links} editable onChange={setLinks} language={language} />
+          </section>
+
+          <div className="h-fit rounded-lg bg-white p-4 shadow-md md:p-6 lg:col-start-3 lg:row-start-1">
             <h2 className="text-2xl font-semibold text-slate-900 mb-4">
               {labels.export}
             </h2>
@@ -218,6 +224,7 @@ const SandboxPage = ({ language, labels }) => {
               formId={exportFormId}
               activities={activitiesByStartTime}
               goals={goals}
+              links={links}
               language={language}
               label={labels.exportPdf}
             />

@@ -14,10 +14,16 @@ const commentParams = scheduleParams.extend({ activityId });
 const listQuery = z.strictObject({ cycleId: objectId });
 const commentInput = z.strictObject({ body: nonblankText.max(4000) });
 const dayGoal = z.strictObject({ text: nonblankText, cycleObjectiveId: uuid.nullable().optional() });
+const programLinkUrl = nonblankText.max(4096).refine((value) => {
+  const url = URL.parse(value);
+  return /^https?:\/\//i.test(value) && url && !url.username && !url.password;
+});
+const programLink = z.strictObject({ url: programLinkUrl, type: z.enum(["auto", "image"]) });
 const metadata = z.strictObject({
   date: calendarDate,
   emphasis: optionalText,
   dayGoals: z.array(z.union([nonblankText, dayGoal])),
+  links: z.array(programLink).max(20).optional(),
 });
 const createInput = metadata.extend({ cycleId: objectId });
 
@@ -60,7 +66,7 @@ const requireDayGoalReferences = (dayGoals, saved, cycle) => {
 
 const requireMetadataChanges = (user, previous, updated, savedGoals) => {
   if (previous.date !== updated.date || (previous.emphasis ?? "") !== updated.emphasis ||
-      !isDeepStrictEqual(savedGoals, updated.dayGoals)) {
+      !isDeepStrictEqual(savedGoals, updated.dayGoals) || !isDeepStrictEqual(previous.links ?? [], updated.links)) {
     requirePermission(user, "schedule:edit");
   }
 };
@@ -117,7 +123,7 @@ export const createSchedulesController = ({ pool, planning }) => ({
       const cycle = await findScopedCycle(planning, user, cycleId);
       const dayGoals = normalizeDayGoals(fields.dayGoals);
       requireDayGoalReferences(dayGoals, [], cycle);
-      const schedule = { ...fields, ...parentCycleFilter(cycle), dayGoals, activities: [], createdAt: new Date() };
+      const schedule = { ...fields, ...parentCycleFilter(cycle), dayGoals, links: fields.links ?? [], activities: [], createdAt: new Date() };
       const { insertedId } = await schedulesCollection(planning).insertOne(schedule);
       return scheduleDetail({ ...schedule, _id: insertedId }, user, cycle);
     });
@@ -128,7 +134,11 @@ export const createSchedulesController = ({ pool, planning }) => ({
     return withPlanningWrite(pool, req.user.id, "schedule:save", async (_, user) => {
       const { schedule, cycle } = await findScopedSchedule(planning, user, id);
       const savedGoals = normalizeDayGoals(schedule.dayGoals);
-      const changes = { ...fields, dayGoals: resolveDayGoals(fields.dayGoals, savedGoals) };
+      const changes = {
+        ...fields,
+        dayGoals: resolveDayGoals(fields.dayGoals, savedGoals),
+        links: fields.links ?? schedule.links ?? [],
+      };
       requireMetadataChanges(user, schedule, changes, savedGoals);
       requireDayGoalReferences(changes.dayGoals, savedGoals, cycle);
       requireActivityChanges(user, schedule.activities, fields.activities);
