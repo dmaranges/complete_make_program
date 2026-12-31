@@ -16,7 +16,7 @@ The README describes the backend configuration, bootstrap commands and API workf
 
 | Role | Scope | Permissions |
 | --- | --- | --- |
-| Administrator (`ADMIN`) | Application | Registers official Scout Groups and their corporate accounts, can change the official group number and designates group leaders by email address or existing profile for a specific group. The initial administrator is provisioned internally and signs in with Google. |
+| Administrator (`ADMIN`) | Application | Registers official Scout Groups and their corporate accounts and designates group leaders by email address or existing profile for a specific group. The initial administrator is provisioned internally and signs in with Google. |
 | Group leader (`GROUP_LEADER`) | Own group | Invites educators and protagonists to a specified branch in the group. Manages those scoped role assignments and can designate an educator of the branch as its branch leader. Reads cycles and programs across the group's branches and posts feedback comments on their activities. |
 | Branch leader (`BRANCH_LEADER`) | Assigned branch | Reads cycles, programs and feedback. Creates, edits or deletes cycles. Creates or deletes entire programs and edits their date, emphasis and day goals. Adds, edits or removes activities. |
 | Branch educator (`EDUCATOR`) | Assigned branch | Reads cycles, programs and feedback. Adds, edits or removes activities and edits the program date, emphasis and day goals. |
@@ -37,6 +37,29 @@ An administrator directly assigns a group leader to the specified group. For an 
 Check authentication, active role assignment, group and branch on every protected operation. Authorize on the server and scope reads and writes at the data layer. A group leader's planning access covers the branches of their own group. Branch roles are limited to their assigned branch. For schedules and activities, verify the parent cycle and derive the branch from it. The hierarchy is cycle, program, then activity. Access to a branch and an activity permission apply only within that scope. Creation of a cycle does not grant separate permissions that survive a role or scope change.
 
 Apply the role matrix operation by operation. A group leader posts feedback linked to a specific activity in their group. The group leader can read feedback across their group. Branch leaders, educators and protagonists read it only for their own branch. Store feedback separately from the activity fields that educators and branch leaders can edit.
+
+## Scout group hierarchy and profile data
+
+This section specifies planned behavior. District and zone access to planning and feedback will be defined separately.
+
+- Store zones and districts in PostgreSQL with stable IDs. Each district belongs to exactly one zone. Identify its official number with a unique constraint on `(scout_zone_id, district_number)` so the same number can occur in different zones.
+- Each scout group belongs to exactly one district. Store a foreign key to the district and derive the zone from that relationship. Keep the official group number unique across the application.
+- Store the foundation date as a nullable PostgreSQL `DATE` in `founding_date`. A newly registered group starts with `null`. Serialize the date as `foundingDate` using `YYYY-MM-DD` or `null`. Keep `created_at` as the timestamp of registration in the application.
+- Backfill each existing group's district from confirmed information before enforcing the required foreign key. Leave unconfirmed foundation dates unset.
+
+Group leaders and branch roles can read their assigned group's details. Administrators can read registered groups through the administrative directory. Only the active group leader of the group can set, correct or clear its foundation date. The API resolves the group from the current assignment and validates the role on each write. The remaining group fields are read-only in Profile. Administrators select the district when registering a group.
+
+### Planned API changes
+
+| Method and path | Input | Success and authorization |
+| --- | --- | --- |
+| `GET /api/v1/users/me/group` | Bearer token | `200` with the details of the caller's assigned group for group leaders and branch roles. Return `403` when there is no group assignment. |
+| `PATCH /api/v1/users/me/group/founding-date` | `{ foundingDate }` as a valid calendar date or `null` | `200` with the updated group details. Require the active `GROUP_LEADER` role for the group derived from the caller's assignment. |
+| `GET /api/v1/admin/districts` | Bearer token | `200` with districts and their parent zones for district selection during group registration. Require `ADMIN`. |
+| `GET /api/v1/admin/groups` | Bearer token | Extend each entry in the administrative group directory with the district, zone and founding date. |
+| `POST /api/v1/admin/groups` | Existing registration fields plus a required `districtId` | `201` with the registered group and branches. Require `ADMIN` and a valid district. |
+
+The group details include the group ID, official number, name, official email, district ID and number, zone ID and display label, and the nullable `foundingDate`. Return `403` for an authenticated caller without the privilege to set the foundation date.
 
 ## HTTP contract
 
@@ -104,9 +127,10 @@ Use PostgreSQL for identity, role assignments and invitations and MongoDB for pl
 | `schedules` | `_id` ObjectId, `cycleId` ObjectId, `scoutGroupNumber` integer, `date`, `emphasis`, `dayGoals`, embedded `activities`, `createdAt`. |
 | `activityComments` | `_id` ObjectId, `scheduleId` ObjectId, `activityId` string, `authorUserId` SQL UUID string, `body`, `createdAt`. |
 
-Persist program dates consistently with the calendar-date contract and store `createdAt` as a timestamp. Validate that each schedule and its parent cycle share a group, and use the parent's branch for access. In MongoDB store only the identifiers needed for scoping, parent lookup and ownership. Resolve the current role and scope in SQL and query MongoDB with that authorization context, without cross-database joins or replicated user profiles. A future official group-number rename must update both document collections and preserve isolation. Define and test the coordinated migration before exposing the rename.
+Persist program dates consistently with the calendar-date contract and store `createdAt` as a timestamp. Validate that each schedule and its parent cycle share a group, and use the parent's branch for access. In MongoDB store only the identifiers needed for scoping, parent lookup and ownership. Resolve the current role and scope in SQL and query MongoDB with that authorization context, without cross-database joins or replicated user profiles. Any future official group-number rename requires a separate authorization decision and a coordinated migration that preserves isolation in both document collections.
 
 ## Verification
 
 - Use Jest and Supertest to verify Google sign-in, invitee identity and acceptance, direct group-leader designation and branch-leader promotion, the one-role constraint, group and branch isolation and authorized planning and feedback operations. Include empty lists, malformed payloads and cycle deletion conflicts. Keep fixtures small and use test doubles for external services when appropriate.
 - Development fixtures provide existing schedules to exercise the private list and editor. The public sandbox stays independent of persisted schedules.
+- When implementing group details, verify repeated district numbers across zones, globally unique group numbers, valid and null foundation dates, and group-scoped read and write authorization.

@@ -35,6 +35,14 @@ Private guards route guests to `/login`. A successful Google sign-in allows user
 - Show invitations addressed to the user within **Profile** after Google sign-in, with the proposed role, group and branch. Offer explicit acceptance. Refresh the profile and available actions from the API after acceptance.
 - Accounts without an active assignment can use **Profile** and the public sandbox. Access for a new educator or protagonist comes through a group leader invitation. The authorized role manager changes assignments. The account displays the active assignment returned by the API after a direct designation or promotion.
 
+### Scout group details
+
+This section specifies planned behavior. Use the [group details contract](../mp-back/RULES.md#scout-group-hierarchy-and-profile-data).
+
+- In **Profile**, show the assigned scout group's name, official number, official email, district, zone and foundation date for group leaders, branch leaders, educators and protagonists. Show an unset date as **Not provided**. Accounts without a group assignment have no assigned group section.
+- Let the active group leader edit or clear only the foundation date of their assigned group. Show the group details in read-only mode for the other viewers, including administrators viewing existing groups in **Manage scout groups**.
+- When an administrator registers a new group, require a district selection and display its zone with its number so that districts with the same number can be distinguished. Show the registered group with an unset foundation date.
+
 ## Global navigation
 
 Use `src/components/NavBar.jsx` on all screens. Keep the header visible at the top and the application title linked to `/`. Use a two-column grid for the main actions on phones and a horizontal layout from the `md:` breakpoint. Mark the active page and use visible focus styles and touch-friendly controls.
