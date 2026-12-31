@@ -63,6 +63,7 @@ After all groups have a district, rerun `npm run db:migrate` to enforce the requ
 - Accepting an eligible invitation to another group replaces the current assignment. An outgoing group leader needs another active leader in the origin group. If a branch leader signs in with the official email of the origin group, an administrator must update that group's official email before the transfer. [Transfer rules](RULES.md#group-transfers)
 - A recipient signs in with Google, lists the invitations addressed to their account and accepts the intended invitation. A profile without a role can use its account and invitation endpoints.
 - Cycle, program and feedback operations use the current role and scope from PostgreSQL. Program and activity scope comes from the parent cycle. A program update validates the activity changes and metadata permissions before saving.
+- Cycles can define optional objectives, and programs can link their day goals to those objectives. The cycle usage endpoint counts saved programs for each objective. Program responses indicate whether their date falls outside the cycle range. [Objective and date rules](RULES.md#cycle-objectives-and-program-dates)
 - Use the versioned routes for private resources. The in-memory prototype routers are unmounted. Group-number renames remain pending a coordinated migration for the planning data.
 
 The request examples cover the identity and planning flow. [HTTP examples](api.http)

@@ -94,8 +94,9 @@ Use JSON for request and response bodies. Success responses contain the resource
 | `POST /api/v1/users/me/invitations/:id/accept` | Invitation ID | `200` with the current `SessionUser` and its activated role when the invitee accepts. |
 | `POST /api/v1/users/:id/branch-leader` | Existing educator's profile ID | `200` with the updated assignment. Requires a group leader of the educator's group. The direct promotion keeps the educator's branch. |
 | `GET /api/v1/cycles` | Bearer token | `200` with `Cycle[]` within the caller's authorized planning scope. |
-| `POST /api/v1/cycles` | `{ cycleName, branchId, startDate, endDate }` | `201` with the new `Cycle`. Requires a branch leader assignment for `branchId`. The API assigns `ACTIVE`, the group and the creator. |
-| `PATCH /api/v1/cycles/:id` | Editable cycle metadata | `200` with the updated `Cycle` for a leader of the cycle's branch. |
+| `POST /api/v1/cycles` | `{ cycleName, branchId, startDate, endDate, cycleObjectives? }` | `201` with the new `Cycle`. Requires a branch leader assignment for `branchId`. The API assigns `ACTIVE`, the group and the creator. |
+| `PATCH /api/v1/cycles/:id` | Editable cycle metadata, including optional `cycleObjectives` | `200` with the updated `Cycle` for a leader of the cycle's branch. |
+| `GET /api/v1/cycles/:id/objective-usage` | Cycle ID | `200` with `CycleObjectiveUsage[]` within the caller's planning scope. |
 | `DELETE /api/v1/cycles/:id` | Cycle ID | `204` for a branch leader of that cycle's branch. Return `409` while the cycle has schedules, pending a product decision on deletion with dependents. |
 | `GET /api/v1/schedules?cycleId=:cycleId` | Required parent cycle ID | `200` with `ScheduleSummary[]` within the caller's authorized scope for the cycle. |
 | `POST /api/v1/schedules` | `{ cycleId, date, emphasis, dayGoals }` | `201` with the new `ScheduleDetail` for a leader of the parent cycle's branch. |
@@ -116,14 +117,17 @@ Handle invalid payloads, unknown fields in writes and malformed IDs with `400`. 
 | `SessionUser` | `id` (SQL UUID string), `email`, `fullName`, `avatar` (URL string or `null`), `role` (current role or `null`), `scoutGroupNumber` (integer or `null`) and `branchId` (SQL UUID string or `null`). |
 | `ScoutDistrict` | `districtId` (SQL UUID string), `districtNumber` (positive integer), `zoneId` (SQL UUID string) and `zoneName` (display label). |
 | `ScoutGroupDetails` | `id` (SQL UUID string), `scoutGroupNumber`, `name`, `officialEmail`, `foundingDate` (calendar date or `null`) and the four `ScoutDistrict` fields. Those four fields are `null` for a legacy group awaiting district backfill. |
-| `Cycle` | `id` (MongoDB ObjectId serialized as a string), `cycleName`, `branchId` (SQL UUID string), `branchName`, `startDate`, `endDate`, `status`. The base creates cycles with status `ACTIVE`. |
-| `ScheduleSummary` | `id` and `cycleId` (MongoDB ObjectIds serialized as strings), `date`, `activityCount` (non-negative integer). |
-| `ScheduleDetail` | `id`, `cycleId`, `date`, `emphasis`, `dayGoals` (array of strings), `activities` (array of `Activity`), and capabilities computed for the requester. Distinguish activity creation, editing, removal, program metadata changes and feedback. |
+| `Cycle` | `id` (MongoDB ObjectId serialized as a string), `cycleName`, `branchId` (SQL UUID string), `branchName`, `startDate`, `endDate`, `status` and `cycleObjectives` (array of `CycleObjective`). The base creates cycles with status `ACTIVE`. |
+| `CycleObjective` | Stable UUID `id` and nonblank `text`. |
+| `CycleObjectiveUsage` | `cycleObjectiveId`, `programCount` and `programs`, each with `id`, `date` and `emphasis`. Includes unused objectives with a count of zero. |
+| `ScheduleSummary` | `id` and `cycleId` (MongoDB ObjectIds serialized as strings), `date`, `isOutsideCycleRange` (boolean) and `activityCount` (non-negative integer). |
+| `ScheduleDetail` | `id`, `cycleId`, `date`, `isOutsideCycleRange`, `emphasis`, `dayGoals` (plain-text array for existing clients), `dayGoalDetails` (array of `DayGoal`), `activities` (array of `Activity`), and capabilities computed for the requester. Distinguish activity creation, editing, removal, program metadata changes and feedback. |
+| `DayGoal` | Nonblank `text` and `cycleObjectiveId` (UUID or `null`). |
 | `Activity` | `id`, `startTime`, `endTime`, `title`, `responsible`, `objectives`, `location`, `materials`, `development`, `closure`, `resources`, `summary`. All fields are strings. IDs are stable and unique within the schedule. |
 | Activity feedback (current) | `id`, `scheduleId`, `activityId`, `authorUserId`, `body` and `createdAt`. The server assigns the author and validates the activity in its schedule. See the [planned program feedback contract](#program-feedback-ownership). |
 
 - Use `YYYY-MM-DD` for calendar dates and `HH:MM` for activity times. A cycle's `endDate` must be on or after its `startDate`. An activity has a nonblank title and an end time after its start time within the same day. Descriptive activity fields can be empty strings.
-- Require a positive integer `scoutGroupNumber` when supplied and a registered `branchId` within the caller's authorized scope on writes that target a branch. Require a nonblank `cycleName`. `dayGoals` and `activities` can be empty arrays. A submitted goal is a nonblank string.
+- Require a positive integer `scoutGroupNumber` when supplied and a registered `branchId` within the caller's authorized scope on writes that target a branch. Require a nonblank `cycleName`. `dayGoals` and `activities` can be empty arrays. Each submitted item in `dayGoals` can be plain text or a `DayGoal` with an optional `cycleObjectiveId`.
 - Serialize resource `_id` as `id` at the HTTP boundary. Generate resource IDs and ownership server-side. Accept client-generated stable activity IDs so editing and retrying a save do not duplicate activities.
 
 ### Concurrent activity editing
@@ -136,12 +140,10 @@ These requirements describe the planned changes to program saves.
 
 ### Cycle objectives and program dates
 
-These requirements describe the planned extension to cycle and schedule data.
-
-- Allow a branch leader to add or edit optional `cycleObjectives` when creating or updating a cycle in their branch. Each objective has a stable ID and nonblank text. A cycle without objectives has an empty list, including cycles stored before this change.
-- A program day goal has its own text and can carry a `cycleObjectiveId` when explicitly added from a suggestion. Validate new references against the program's parent cycle. Read existing string goals as free-text goals without an objective reference. Keep the copied goal text independent of later changes to the source objective.
-- Derive objective usage from saved programs that reference each objective. Count distinct programs and make their IDs, dates and emphasis available within the caller's authorized planning scope. A program counts once per objective, even when more than one of its day goals references that objective. Removing the last reference from a program or deleting the program updates the usage.
-- Allow valid program dates before the cycle's start or after its end on both creation and update. Compare against the parent cycle's current date range with both boundaries included. Editing the cycle's date range preserves the programs' dates and changes only which dates fall outside the range.
+- Allow a branch leader to add or edit optional `cycleObjectives` when creating or updating a cycle in their branch. Submit new objectives by text and use their server-generated IDs on subsequent edits. Omitting the list on update preserves it, and submitting an empty list clears it. A cycle without objectives has an empty list, including cycles stored before this change.
+- A program day goal has its own text and can carry a `cycleObjectiveId` when explicitly added from a suggestion. Validate new references against the parent cycle. Read existing string goals as free-text goals and preserve existing links on legacy text saves when the goals match. Keep the copied goal text and previously saved links when the source objective changes or is removed. Reject new links to a removed objective.
+- Derive objective usage from saved programs in the same cycle and group. Count distinct programs and return their IDs, dates and emphasis within the caller's authorized planning scope. A program counts once per objective, even when more than one of its goals references it. Removing the last reference or deleting the program updates usage on the next read.
+- Allow valid program dates before the cycle's start or after its end on both creation and update. Calculate `isOutsideCycleRange` from the parent cycle's current dates with both boundaries included. Editing the cycle's range preserves the programs' own dates.
 
 ## Persistence
 
@@ -159,8 +161,8 @@ Use PostgreSQL for identity, role assignments and invitations and MongoDB for pl
 
 | MongoDB collection | Fields |
 | --- | --- |
-| `cycles` | `_id` ObjectId, `scoutGroupNumber` integer, `branchId` SQL UUID string, `createdByUserId` SQL UUID string for provenance, `branchName`, `cycleName`, `startDate`, `endDate`, `status`, `createdAt`. |
-| `schedules` | `_id` ObjectId, `cycleId` ObjectId, `scoutGroupNumber` integer, `date`, `emphasis`, `dayGoals`, embedded `activities`, `createdAt`. |
+| `cycles` | `_id` ObjectId, `scoutGroupNumber` integer, `branchId` SQL UUID string, `createdByUserId` SQL UUID string for provenance, `branchName`, `cycleName`, `startDate`, `endDate`, `status`, embedded `cycleObjectives` and `createdAt`. |
+| `schedules` | `_id` ObjectId, `cycleId` ObjectId, `scoutGroupNumber` integer, `date`, `emphasis`, embedded `dayGoals` and `activities`, and `createdAt`. Existing day goals can be stored as strings. New saves store goal details. |
 | `activityComments` | `_id` ObjectId, `scheduleId` ObjectId, `activityId` string, `authorUserId` SQL UUID string, `body`, `createdAt`. |
 
 Persist program dates consistently with the calendar-date contract and store `createdAt` as a timestamp. Validate that each schedule and its parent cycle share a group, and use the parent's branch for access. In MongoDB store only the identifiers needed for scoping, parent lookup and ownership. Resolve the current role and scope in SQL and query MongoDB with that authorization context, without cross-database joins or replicated user profiles. Any future official group-number rename requires a separate authorization decision and a coordinated migration that preserves isolation in both document collections.

@@ -4,8 +4,8 @@ import { planningScope, requireCycleScope } from "../../middlewares/checkIsolati
 
 export const cyclesCollection = (db) => db.collection("cycles");
 
-export const cycleForResponse = ({ _id, cycleName, branchId, branchName, startDate, endDate, status }) =>
-  ({ id: _id.toHexString(), cycleName, branchId, branchName, startDate, endDate, status });
+export const cycleForResponse = ({ _id, cycleName, branchId, branchName, startDate, endDate, status, cycleObjectives = [] }) =>
+  ({ id: _id.toHexString(), cycleName, branchId, branchName, startDate, endDate, status, cycleObjectives });
 
 export const listCycles = (db, user) =>
   cyclesCollection(db).find(planningScope(user)).sort({ startDate: 1, _id: 1 }).toArray();

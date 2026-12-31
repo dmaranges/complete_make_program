@@ -6,6 +6,7 @@
 @districtId = replace-with-district-uuid
 @branchId = replace-with-branch-uuid
 @cycleId = replace-with-cycle-object-id
+@cycleObjectiveId = replace-with-objective-uuid
 @scheduleId = replace-with-program-object-id
 @invitationId = replace-with-invitation-uuid
 @educatorId = replace-with-educator-profile-uuid
@@ -119,8 +120,13 @@ Content-Type: application/json
   "branchId": "{{branchId}}",
   "cycleName": "Example cycle",
   "startDate": "2027-01-01",
-  "endDate": "2027-03-31"
+  "endDate": "2027-03-31",
+  "cycleObjectives": [{ "text": "Practice teamwork" }]
 }
+
+### Read objective usage in the selected cycle
+GET {{base}}/api/v1/cycles/{{cycleId}}/objective-usage
+Authorization: Bearer {{accessToken}}
 
 ### Create a program as a branch leader
 POST {{base}}/api/v1/schedules
@@ -142,7 +148,10 @@ Content-Type: application/json
 {
   "date": "2027-01-16",
   "emphasis": "Teamwork",
-  "dayGoals": ["Practice teamwork"],
+  "dayGoals": [
+    { "text": "Practice teamwork in pairs", "cycleObjectiveId": "{{cycleObjectiveId}}" },
+    { "text": "Review the safety checklist" }
+  ],
   "activities": [
     {
       "id": "opening",
